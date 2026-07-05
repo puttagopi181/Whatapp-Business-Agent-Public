@@ -1,0 +1,40 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhatsAppAI.Domain", "WhatsAppAI.Domain\WhatsAppAI.Domain.csproj", "{DF9C4E8E-2622-46D4-B8F1-56825DB753C4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhatsAppAI.Application", "WhatsAppAI.Application\WhatsAppAI.Application.csproj", "{8ACD3AD7-E4A5-4564-8055-75AD128B106B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhatsAppAI.Infrastructure", "WhatsAppAI.Infrastructure\WhatsAppAI.Infrastructure.csproj", "{BCB55B3A-FCBE-40CE-B022-D00159E7AF9C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "WhatsAppAI.Api", "WhatsAppAI.Api\WhatsAppAI.Api.csproj", "{6975C26B-0A9C-4B04-8BB4-203C42A8B0DA}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{DF9C4E8E-2622-46D4-B8F1-56825DB753C4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DF9C4E8E-2622-46D4-B8F1-56825DB753C4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DF9C4E8E-2622-46D4-B8F1-56825DB753C4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DF9C4E8E-2622-46D4-B8F1-56825DB753C4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8ACD3AD7-E4A5-4564-8055-75AD128B106B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8ACD3AD7-E4A5-4564-8055-75AD128B106B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8ACD3AD7-E4A5-4564-8055-75AD128B106B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8ACD3AD7-E4A5-4564-8055-75AD128B106B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BCB55B3A-FCBE-40CE-B022-D00159E7AF9C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BCB55B3A-FCBE-40CE-B022-D00159E7AF9C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BCB55B3A-FCBE-40CE-B022-D00159E7AF9C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BCB55B3A-FCBE-40CE-B022-D00159E7AF9C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6975C26B-0A9C-4B04-8BB4-203C42A8B0DA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6975C26B-0A9C-4B04-8BB4-203C42A8B0DA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6975C26B-0A9C-4B04-8BB4-203C42A8B0DA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6975C26B-0A9C-4B04-8BB4-203C42A8B0DA}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

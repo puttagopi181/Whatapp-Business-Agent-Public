@@ -1,0 +1,6 @@
+@WhatsAppAI.Api_HostAddress = http://localhost:5098
+
+GET {{WhatsAppAI.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

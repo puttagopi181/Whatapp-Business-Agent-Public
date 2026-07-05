@@ -1,0 +1,42 @@
+# Backend
+src/backend/**/bin/
+src/backend/**/obj/
+src/backend/.tools/
+src/backend/.vs/
+src/backend/.vscode/
+src/backend/*.user
+src/backend/*.suo
+src/backend/appsettings.local.json
+src/backend/**/appsettings.local.json
+src/backend/**/.data/
+src/backend/.env
+src/backend/.env.local
+scripts/meta.env
+scripts/razorpay.env
+scripts/*.env
+!scripts/meta.env.example
+
+# Frontend
+src/frontend/node_modules/
+src/frontend/dist/
+src/frontend/.angular/
+src/frontend/.env
+src/frontend/.env.local
+
+# General
+.DS_Store
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+*.log
+*.tmp
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+*.code-workspace

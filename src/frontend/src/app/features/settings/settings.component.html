@@ -1,0 +1,56 @@
+<h1>Shop Settings</h1>
+<p class="subtitle">Delivery zones, stock alerts, and WhatsApp templates</p>
+
+@if (settings) {
+  <mat-card class="settings-card">
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>Service area label</mat-label>
+      <input matInput [(ngModel)]="settings.serviceAreaLabel" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>Served pincodes (comma separated)</mat-label>
+      <textarea matInput rows="3" [(ngModel)]="pincodeText"></textarea>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Low stock threshold</mat-label>
+      <input matInput type="number" [(ngModel)]="settings.lowStockThreshold" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Order cancel window (minutes)</mat-label>
+      <input matInput type="number" [(ngModel)]="settings.orderCancelWindowMinutes" />
+    </mat-form-field>
+
+    <h3>Shop contact (shown in WhatsApp on welcome &amp; help)</h3>
+    <p class="hint">Customers see this when they say hi or ask for help — use your store address and support phone.</p>
+
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>Shop address</mat-label>
+      <textarea matInput rows="3" [(ngModel)]="settings.shopAddress" placeholder="Store name, street, city, pincode"></textarea>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>Shop phone</mat-label>
+      <input matInput [(ngModel)]="settings.shopPhone" placeholder="10-digit mobile or +91..." />
+    </mat-form-field>
+
+    <h3>WhatsApp template names (Meta-approved)</h3>
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>Order packed template</mat-label>
+      <input matInput [(ngModel)]="settings.templateOrderPacked" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>Order shipped template</mat-label>
+      <input matInput [(ngModel)]="settings.templateOrderShipped" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>Order delivered template</mat-label>
+      <input matInput [(ngModel)]="settings.templateOrderDelivered" />
+    </mat-form-field>
+
+    <button mat-flat-button color="primary" (click)="save()" [disabled]="saving">Save settings</button>
+    @if (message) { <p class="msg">{{ message }}</p> }
+  </mat-card>
+}

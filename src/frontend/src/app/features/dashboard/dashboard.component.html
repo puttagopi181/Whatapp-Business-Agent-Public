@@ -1,0 +1,66 @@
+<h1>Dashboard</h1>
+<p class="subtitle">Overview of your gift shop</p>
+
+@if (stats) {
+  <div class="stats-grid">
+    <mat-card class="stat-card">
+      <mat-icon>inventory_2</mat-icon>
+      <div>
+        <div class="value">{{ stats.activeProducts }}</div>
+        <div class="label">Active products</div>
+      </div>
+    </mat-card>
+    <mat-card class="stat-card">
+      <mat-icon>psychology</mat-icon>
+      <div>
+        <div class="value">{{ stats.productsWithEmbeddings }}</div>
+        <div class="label">AI-search ready</div>
+      </div>
+    </mat-card>
+    <mat-card class="stat-card">
+      <mat-icon>shopping_bag</mat-icon>
+      <div>
+        <div class="value">{{ stats.totalOrders }}</div>
+        <div class="label">Total orders</div>
+      </div>
+    </mat-card>
+    <mat-card class="stat-card">
+      <mat-icon>pending_actions</mat-icon>
+      <div>
+        <div class="value">{{ stats.pendingOrders }}</div>
+        <div class="label">Pending orders</div>
+      </div>
+    </mat-card>
+    <mat-card class="stat-card">
+      <mat-icon>chat</mat-icon>
+      <div>
+        <div class="value">{{ stats.conversations }}</div>
+        <div class="label">WhatsApp chats</div>
+      </div>
+    </mat-card>
+  </div>
+
+  @if (stats.lowStockProducts?.length) {
+    <mat-card class="alert-card">
+      <h3>Low stock (≤ {{ stats.lowStockThreshold }})</h3>
+      <ul>
+        @for (p of stats.lowStockProducts; track p.id) {
+          <li>{{ p.name }} ({{ p.sku }}) — {{ p.stockQuantity }} left</li>
+        }
+      </ul>
+    </mat-card>
+  }
+} @else {
+  <p>Loading stats...</p>
+}
+
+<div class="quick-actions">
+  <mat-card class="action-card" routerLink="/products">
+    <mat-icon>inventory_2</mat-icon>
+    <div>
+      <strong>Manage products</strong>
+      <p>Add, edit, and upload images</p>
+    </div>
+    <mat-icon class="arrow">chevron_right</mat-icon>
+  </mat-card>
+</div>

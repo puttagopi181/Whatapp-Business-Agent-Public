@@ -1,0 +1,191 @@
+<h1>Orders</h1>
+<p class="subtitle">Orders placed via WhatsApp — update status, add tracking, and notify the delivery contact</p>
+
+@if (clearAllEnabled) {
+  <div class="testing-toolbar">
+    <p class="testing-note">Requires Conversation__EnableTestingDataReset=true on the API server (Render → Environment).</p>
+    <button
+      mat-stroked-button
+      color="warn"
+      type="button"
+      (click)="clearAllOrdersForTesting()"
+      [disabled]="clearingAll">
+      {{ clearingAll ? 'Clearing…' : 'Clear all test orders' }}
+    </button>
+  </div>
+}
+
+@if (whatsAppStatusHint) {
+  <div class="whatsapp-banner" [class.configured]="whatsAppConfigured">
+    <strong>WhatsApp notifications:</strong> {{ whatsAppStatusHint }}
+  </div>
+}
+
+<table mat-table [dataSource]="orders" class="orders-table">
+  <ng-container matColumnDef="id">
+    <th mat-header-cell *matHeaderCellDef>Order</th>
+    <td mat-cell *matCellDef="let o">#{{ shortId(o.id) }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="recipient">
+    <th mat-header-cell *matHeaderCellDef>Recipient</th>
+    <td mat-cell *matCellDef="let o">{{ o.recipientName || '—' }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="deliveryPhone">
+    <th mat-header-cell *matHeaderCellDef>Delivery phone</th>
+    <td mat-cell *matCellDef="let o">{{ formatPhone(o.deliveryContactPhone) }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="address">
+    <th mat-header-cell *matHeaderCellDef>Address</th>
+    <td mat-cell *matCellDef="let o">{{ addressPreview(o.shippingAddress) }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="status">
+    <th mat-header-cell *matHeaderCellDef>Status</th>
+    <td mat-cell *matCellDef="let o">
+      <span class="status-chip" [class]="o.status.toLowerCase()">{{ o.status }}</span>
+    </td>
+  </ng-container>
+
+  <ng-container matColumnDef="total">
+    <th mat-header-cell *matHeaderCellDef>Total</th>
+    <td mat-cell *matCellDef="let o">₹{{ o.totalAmount }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="created">
+    <th mat-header-cell *matHeaderCellDef>Placed</th>
+    <td mat-cell *matCellDef="let o">{{ o.createdAt | date:'medium' }}</td>
+  </ng-container>
+
+  <ng-container matColumnDef="actions">
+    <th mat-header-cell *matHeaderCellDef></th>
+    <td mat-cell *matCellDef="let o">
+      <button mat-button type="button" (click)="openInvoice(o.id)">Invoice</button>
+    </td>
+  </ng-container>
+
+  <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+  <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+</table>
+
+@for (o of orders; track o.id) {
+  <mat-expansion-panel class="order-panel">
+    <mat-expansion-panel-header>
+      <span>#{{ shortId(o.id) }} · {{ o.recipientName || 'Customer order' }} · {{ o.status }} · ₹{{ o.totalAmount }}</span>
+    </mat-expansion-panel-header>
+
+    <div class="order-grid">
+      <div>
+        <h4>Customer & delivery</h4>
+        <p><strong>WhatsApp customer:</strong> {{ formatPhone(o.customerPhoneNumber) }}</p>
+        <p><strong>Delivery contact:</strong> {{ formatPhone(o.deliveryContactPhone) }}
+          @if (samePhone(o)) { <em>(same as WhatsApp)</em> }
+        </p>
+        <p><strong>Recipient:</strong> {{ o.recipientName || '—' }}</p>
+        <p><strong>Pincode:</strong> {{ o.shippingPincode || '—' }}</p>
+        <p><strong>Delivery window:</strong> {{ o.expectedDeliveryDate || '—' }} {{ o.deliverySlot || '' }}</p>
+        @if (o.trackingId) {
+          <p><strong>Tracking ID:</strong> {{ o.trackingId }}</p>
+        }
+      </div>
+
+      <div>
+        <h4>Delivery address</h4>
+        <pre class="address">{{ o.shippingAddress || 'No address' }}</pre>
+      </div>
+    </div>
+
+    <h4>Items</h4>
+    <ul>
+      @for (item of o.items; track item.productId) {
+        <li>{{ item.productName }} x{{ item.quantity }} — ₹{{ item.totalPrice }}
+          @if (item.personalizationNotes) {
+            <em> ({{ item.personalizationNotes }})</em>
+          }
+        </li>
+      }
+    </ul>
+
+    <div class="actions-row">
+      @if (o.conversationId) {
+        <a mat-stroked-button [routerLink]="['/conversations']">View conversations</a>
+      }
+      <button mat-stroked-button type="button" (click)="openInvoice(o.id)">View invoice</button>
+      <button
+        mat-stroked-button
+        color="primary"
+        type="button"
+        (click)="resendOrderPlaced(o)"
+        [disabled]="notifying[o.id]">
+        {{ notifying[o.id] ? 'Sending…' : 'Send order placed notification' }}
+      </button>
+    </div>
+
+    @if (statusForms[o.id]) {
+    <div class="status-update">
+      <h4>Update status & notify customer</h4>
+
+      <mat-form-field appearance="outline" class="status-field">
+        <mat-label>Status</mat-label>
+        <mat-select [(ngModel)]="statusForms[o.id].status">
+          @for (s of statuses; track s) {
+            <mat-option [value]="s">{{ s }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="tracking-field">
+        <mat-label>Tracking ID</mat-label>
+        <input matInput [(ngModel)]="statusForms[o.id].trackingId" placeholder="Required when shipping" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="comment-field">
+        <mat-label>Comment for customer</mat-label>
+        <textarea
+          matInput
+          rows="2"
+          [(ngModel)]="statusForms[o.id].comment"
+          placeholder="Optional note included in WhatsApp message"></textarea>
+      </mat-form-field>
+
+      <label class="notify-check">
+        <mat-checkbox [(ngModel)]="statusForms[o.id].notifyCustomer">
+          Send WhatsApp to delivery contact{{ samePhone(o) ? '' : ' & WhatsApp customer' }}
+        </mat-checkbox>
+      </label>
+
+      <button
+        mat-flat-button
+        color="primary"
+        type="button"
+        (click)="applyStatusUpdate(o)"
+        [disabled]="updating[o.id]">
+        {{ updating[o.id] ? 'Updating…' : 'Update & notify' }}
+      </button>
+    </div>
+    }
+
+    @if (o.statusUpdates?.length) {
+      <div class="status-history">
+        <h4>Status history</h4>
+        @for (u of o.statusUpdates; track u.id) {
+          <div class="history-item">
+            <span class="history-meta">{{ u.createdAt | date:'medium' }}</span>
+            <strong>{{ u.previousStatus }} → {{ u.newStatus }}</strong>
+            @if (u.trackingId) { <span> · Tracking: {{ u.trackingId }}</span> }
+            @if (u.comment) { <p class="history-comment">{{ u.comment }}</p> }
+            @if (u.notificationSent && u.notifiedPhoneNumbers) {
+              <p class="history-notify">Notified: {{ u.notifiedPhoneNumbers }}</p>
+            }
+          </div>
+        }
+      </div>
+    }
+  </mat-expansion-panel>
+}
+
+@if (orders.length === 0) {
+  <p class="empty">No orders yet.</p>
+}

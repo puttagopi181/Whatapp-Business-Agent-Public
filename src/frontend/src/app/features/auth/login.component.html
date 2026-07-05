@@ -1,0 +1,29 @@
+<div class="login-page">
+  <mat-card class="login-card">
+    <div class="header">
+      <mat-icon>card_giftcard</mat-icon>
+      <h1>Gift Shop Admin</h1>
+      <p>Sign in to manage products and orders</p>
+    </div>
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Email</mat-label>
+        <input matInput formControlName="email" type="email" />
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="full">
+        <mat-label>Password</mat-label>
+        <input matInput formControlName="password" type="password" />
+      </mat-form-field>
+
+      @if (error) {
+        <p class="error">{{ error }}</p>
+      }
+
+      <button mat-flat-button color="primary" class="full" type="submit" [disabled]="loading || form.invalid">
+        {{ loading ? 'Signing in...' : 'Sign in' }}
+      </button>
+    </form>
+  </mat-card>
+</div>

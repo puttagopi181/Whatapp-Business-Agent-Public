@@ -1,0 +1,91 @@
+# Render Blueprint — API only. Admin UI stays local.
+# One-time: Render Dashboard → New → Blueprint → connect this repo.
+# Secrets: set in Render after blueprint create (sync: false keys).
+#
+# PLAN: Use Starter ($7/mo) or higher — free tier spins down and times out on AI webhooks.
+# After first deploy: Dashboard → whatsapp-ai-api → Settings → Instance Type → Starter
+
+services:
+  - type: web
+    name: whatsapp-ai-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: starter
+    region: singapore
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_URLS
+        value: http://0.0.0.0:10000
+      - key: Conversation__EnableTestingDataReset
+        value: "true"
+      - key: Catalog__SeedSampleProducts
+        value: "false"
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      - key: AI__ApiKey
+        sync: false
+      - key: AI__Model
+        value: gpt-5-mini
+      - key: AI__EmbeddingModel
+        value: text-embedding-3-small
+      - key: AI__EmbeddingDimensions
+        value: "1536"
+      - key: AI__AzureOpenAI__Endpoint
+        sync: false
+      - key: AI__AzureOpenAI__ChatDeployment
+        value: gpt-5-mini
+      - key: AI__AzureOpenAI__EmbeddingDeployment
+        value: text-embedding-3-small
+      - key: AI__AzureOpenAI__ApiVersion
+        value: "2024-10-21"
+      - key: WhatsApp__BusinessAccountId
+        sync: false
+      - key: WhatsApp__PhoneNumberId
+        sync: false
+      - key: WhatsApp__AccessToken
+        sync: false
+      - key: WhatsApp__VerifyToken
+        sync: false
+      - key: WhatsApp__AppSecret
+        sync: false
+      - key: WhatsApp__ApiVersion
+        value: v19.0
+      - key: WhatsApp__ProcessMessagesAsync
+        value: "true"
+      - key: WhatsApp__InterMessageDelayMs
+        value: "400"
+      - key: WhatsApp__QueueMaxAttempts
+        value: "3"
+      - key: Cloudinary__CloudName
+        sync: false
+      - key: Cloudinary__ApiKey
+        sync: false
+      - key: Cloudinary__ApiSecret
+        sync: false
+      - key: Cloudinary__Folder
+        value: giftshop/products
+      - key: Admin__Email
+        sync: false
+      - key: Admin__Password
+        sync: false
+      - key: Jwt__Secret
+        sync: false
+      - key: Razorpay__KeyId
+        sync: false
+      - key: Razorpay__KeySecret
+        sync: false
+      - key: Razorpay__WebhookSecret
+        sync: false
+      - key: Conversation__AppendResetHintToReplies
+        value: "true"
+      - key: Jwt__Issuer
+        value: whatsapp-ai-commerce
+      - key: Jwt__Audience
+        value: whatsapp-ai-commerce-admin
+      - key: Cors__AllowedOrigins
+        value: http://localhost:4200,http://127.0.0.1:4200

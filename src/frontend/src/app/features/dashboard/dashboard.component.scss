@@ -1,0 +1,46 @@
+h1 { margin: 0 0 4px; }
+.subtitle { color: #64748b; margin: 0 0 24px; }
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+
+  mat-icon {
+    font-size: 36px;
+    width: 36px;
+    height: 36px;
+    color: #6366f1;
+  }
+
+  .value { font-size: 1.75rem; font-weight: 700; }
+  .label { color: #64748b; font-size: 0.875rem; }
+}
+
+.quick-actions {
+  margin-top: 24px;
+}
+
+.action-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+
+  &:hover { box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2); }
+
+  mat-icon { color: #6366f1; font-size: 32px; width: 32px; height: 32px; }
+
+  p { margin: 4px 0 0; color: #64748b; font-size: 0.875rem; }
+
+  .arrow { margin-left: auto; color: #94a3b8; }
+}

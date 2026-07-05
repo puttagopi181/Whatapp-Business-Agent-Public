@@ -1,0 +1,106 @@
+.header-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+
+  h1 { margin: 0 0 4px; }
+  .subtitle { margin: 0; color: #64748b; }
+
+  .header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .filter-field { width: 200px; margin: 0; }
+
+  button mat-icon { margin-right: 4px; vertical-align: middle; }
+}
+
+.state-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 48px 24px;
+  background: #fff;
+  border-radius: 12px;
+  text-align: center;
+  color: #64748b;
+
+  mat-icon { font-size: 48px; width: 48px; height: 48px; color: #94a3b8; }
+
+  h2 { margin: 0; color: #334155; }
+
+  &.error mat-icon { color: #dc2626; }
+  &.empty mat-icon { color: #6366f1; }
+}
+
+.table-wrap {
+  overflow-x: auto;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.products-table {
+  width: 100%;
+  min-width: 720px;
+}
+
+.product-row {
+  cursor: pointer;
+
+  &:hover { background: #f8fafc; }
+}
+
+.product-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.thumb-placeholder {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+}
+
+.actions-cell {
+  white-space: nowrap;
+
+  button mat-icon { margin-right: 0; }
+}
+
+.strike { text-decoration: line-through; margin-right: 4px; }
+
+code { font-size: 0.8rem; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+
+.muted { font-size: 0.8rem; color: #64748b; }
+
+.badge {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+
+  &.ok { background: #dcfce7; color: #166534; }
+  &.warn { background: #fef3c7; color: #92400e; }
+}
+
+.hint {
+  margin-top: 12px;
+  font-size: 0.85rem;
+  color: #64748b;
+}

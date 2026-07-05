@@ -1,0 +1,83 @@
+.layout-container {
+  height: 100vh;
+}
+
+.sidenav {
+  width: 260px;
+  background: #ffffff;
+  color: #0f172a;
+  border-right: 1px solid #e2e8f0;
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 16px;
+    font-weight: 600;
+    font-size: 1.05rem;
+    color: #0f172a;
+    border-bottom: 1px solid #e2e8f0;
+
+    mat-icon {
+      color: #6366f1;
+    }
+  }
+
+  mat-nav-list {
+    padding-top: 8px;
+  }
+
+  a[mat-list-item] {
+    color: #334155;
+    margin: 2px 8px;
+    border-radius: 8px;
+
+    mat-icon {
+      color: #64748b;
+    }
+
+    span {
+      color: #334155;
+      font-weight: 500;
+    }
+
+    &.active {
+      background: #eef2ff;
+      color: #4338ca;
+
+      mat-icon,
+      span {
+        color: #4338ca;
+      }
+    }
+
+    &:hover:not(.active) {
+      background: #f8fafc;
+    }
+  }
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #6366f1;
+  color: #fff;
+
+  .spacer { flex: 1; }
+  .user { margin-right: 8px; font-size: 0.9rem; opacity: 0.95; }
+}
+
+.content {
+  padding: 24px;
+  max-width: 1400px;
+  overflow-y: auto;
+  flex: 1;
+  background: #f1f5f9;
+}
+
+mat-sidenav-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}

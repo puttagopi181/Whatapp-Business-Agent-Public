@@ -1,0 +1,46 @@
+<h1>Agent Activity</h1>
+<p class="subtitle">Recent WhatsApp agent interactions — tools invoked, search method, and outcomes</p>
+
+<table mat-table [dataSource]="activities" class="activity-table">
+  <ng-container matColumnDef="time">
+    <th mat-header-cell *matHeaderCellDef>Time</th>
+    <td mat-cell *matCellDef="let a">{{ a.createdAt | date:'short' }}</td>
+  </ng-container>
+  <ng-container matColumnDef="phone">
+    <th mat-header-cell *matHeaderCellDef>Customer</th>
+    <td mat-cell *matCellDef="let a">{{ a.customerPhoneNumber }}</td>
+  </ng-container>
+  <ng-container matColumnDef="message">
+    <th mat-header-cell *matHeaderCellDef>Message</th>
+    <td mat-cell *matCellDef="let a" [title]="a.incomingMessage">{{ truncate(a.incomingMessage) }}</td>
+  </ng-container>
+  <ng-container matColumnDef="intent">
+    <th mat-header-cell *matHeaderCellDef>Intent</th>
+    <td mat-cell *matCellDef="let a">{{ a.intent }}</td>
+  </ng-container>
+  <ng-container matColumnDef="tools">
+    <th mat-header-cell *matHeaderCellDef>Tools</th>
+    <td mat-cell *matCellDef="let a">
+      @for (t of a.toolsInvoked; track t) {
+        <span class="tool-chip">{{ t }}</span>
+      }
+      @if (!a.toolsInvoked?.length) {
+        <span class="muted">—</span>
+      }
+    </td>
+  </ng-container>
+  <ng-container matColumnDef="products">
+    <th mat-header-cell *matHeaderCellDef>Products</th>
+    <td mat-cell *matCellDef="let a">{{ a.productsFound }}</td>
+  </ng-container>
+  <ng-container matColumnDef="cart">
+    <th mat-header-cell *matHeaderCellDef>Cart</th>
+    <td mat-cell *matCellDef="let a">{{ a.cartItemCount }}</td>
+  </ng-container>
+  <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+  <tr mat-row *matRowDef="let row; columns: displayedColumns;"></tr>
+</table>
+
+@if (activities.length === 0) {
+  <p class="empty">No agent interactions logged yet.</p>
+}

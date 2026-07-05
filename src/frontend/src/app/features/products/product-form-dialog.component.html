@@ -1,0 +1,170 @@
+<h2 mat-dialog-title>{{ isEdit ? 'Edit product' : 'Add product' }}</h2>
+
+<mat-dialog-content class="dialog-content">
+  <form [formGroup]="form">
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Product name</mat-label>
+        <input matInput formControlName="name" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Category</mat-label>
+        <mat-select formControlName="categoryId" (selectionChange)="onCategoryChange($event.value)">
+          <mat-option value="">— Custom —</mat-option>
+          @for (cat of categories; track cat.id) {
+            <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Category name</mat-label>
+        <input matInput formControlName="category" placeholder="Romantic, Birthday..." />
+      </mat-form-field>
+    </div>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Brand</mat-label>
+        <input matInput formControlName="brand" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Version / variant</mat-label>
+        <input matInput formControlName="version" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Product ID (SKU)</mat-label>
+        <input matInput formControlName="sku" placeholder="Unique per shop — auto-generated if empty" />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>Description</mat-label>
+      <textarea matInput formControlName="description" rows="3"></textarea>
+    </mat-form-field>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>List price (₹)</mat-label>
+        <input matInput type="number" formControlName="listPrice" />
+        <mat-hint>Original price before discounts</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Selling price (₹)</mat-label>
+        <input matInput type="number" formControlName="price" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Discount %</mat-label>
+        <input matInput type="number" formControlName="discountPercent" placeholder="Optional" />
+        <mat-hint>Future shop-wide sales</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Stock</mat-label>
+        <input matInput type="number" formControlName="stockQuantity" />
+      </mat-form-field>
+    </div>
+
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Material</mat-label>
+        <input matInput formControlName="material" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Color</mat-label>
+        <input matInput formControlName="color" />
+      </mat-form-field>
+    </div>
+
+    <p class="section-label">Dimensions</p>
+    <div class="row">
+      <mat-form-field appearance="outline">
+        <mat-label>Length (cm)</mat-label>
+        <input matInput type="number" formControlName="lengthCm" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Width (cm)</mat-label>
+        <input matInput type="number" formControlName="widthCm" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Height (cm)</mat-label>
+        <input matInput type="number" formControlName="heightCm" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Weight (g)</mat-label>
+        <input matInput type="number" formControlName="weightGrams" />
+      </mat-form-field>
+    </div>
+
+    <p class="section-label">Tags (e.g. gift for wife, anniversary, romantic)</p>
+    <mat-form-field appearance="outline" class="full chip-field">
+      <mat-chip-grid #chipGrid>
+        @for (tag of tags; track tag) {
+          <mat-chip-row (removed)="removeTag(tag)">
+            {{ tag }}
+            <button matChipRemove><mat-icon>cancel</mat-icon></button>
+          </mat-chip-row>
+        }
+        <input placeholder="Add tag..." [matChipInputFor]="chipGrid"
+               [matChipInputSeparatorKeyCodes]="separatorKeys"
+               (matChipInputTokenEnd)="addTag($event)" />
+      </mat-chip-grid>
+    </mat-form-field>
+
+    <p class="section-label">Images for WhatsApp (JPG or PNG only, max 5 MB — first photo is primary)</p>
+    <div class="images-row">
+      @for (url of imageUrls; track url) {
+        <div class="thumb">
+          <img [src]="url" alt="Product" referrerpolicy="no-referrer" />
+          <button mat-icon-button type="button" (click)="removeImage(url)"><mat-icon>close</mat-icon></button>
+        </div>
+      }
+      <label class="upload-btn">
+        @if (uploading) {
+          <mat-spinner diameter="32"></mat-spinner>
+        } @else {
+          <mat-icon>add_photo_alternate</mat-icon>
+          <span>Photo</span>
+        }
+        <input type="file" [accept]="whatsappImageAccept" hidden (change)="onFileSelected($event)" [disabled]="uploading" />
+      </label>
+    </div>
+
+    <p class="section-label">Videos for WhatsApp (MP4 only, max 16 MB — optional)</p>
+    <div class="images-row">
+      @for (url of videoUrls; track url) {
+        <div class="thumb video-thumb">
+          <video [src]="url" muted playsinline></video>
+          <mat-icon class="play-icon">play_circle</mat-icon>
+          <button mat-icon-button type="button" (click)="removeVideo(url)"><mat-icon>close</mat-icon></button>
+        </div>
+      }
+      <label class="upload-btn">
+        @if (uploadingVideo) {
+          <mat-spinner diameter="32"></mat-spinner>
+        } @else {
+          <mat-icon>videocam</mat-icon>
+          <span>Video</span>
+        }
+        <input type="file" [accept]="whatsappVideoAccept" hidden (change)="onVideoSelected($event)" [disabled]="uploadingVideo" />
+      </label>
+    </div>
+
+    <div class="summary-header">
+      <p class="section-label">AI summary (used for WhatsApp search)</p>
+      <button mat-stroked-button type="button" (click)="generateSummary()" [disabled]="generatingSummary || form.invalid">
+        @if (generatingSummary) { Generating... } @else { Generate with AI }
+      </button>
+    </div>
+    <mat-form-field appearance="outline" class="full">
+      <mat-label>AI summary</mat-label>
+      <textarea matInput formControlName="aiSummary" rows="3"></textarea>
+    </mat-form-field>
+
+    <mat-slide-toggle formControlName="isActive">Active (visible to customers)</mat-slide-toggle>
+    <mat-slide-toggle formControlName="regenerateEmbedding">Regenerate AI search embedding on save</mat-slide-toggle>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancel</button>
+  <button mat-flat-button color="primary" (click)="save()" [disabled]="form.invalid">Save</button>
+</mat-dialog-actions>

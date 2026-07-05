@@ -1,0 +1,43 @@
+@import '../dashboard/dashboard.component.scss';
+
+.settings-card {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 720px;
+
+  h3 {
+    margin: 16px 0 4px;
+    font-size: 1rem;
+  }
+
+  .hint {
+    margin: 0 0 8px;
+    color: #64748b;
+    font-size: 0.875rem;
+  }
+
+  .full { width: 100%; }
+
+  .msg {
+    margin-top: 8px;
+    color: #15803d;
+  }
+}
+
+.info-card {
+  padding: 20px;
+  margin-bottom: 16px;
+
+  h3 { margin: 0 0 8px; }
+  p { color: #64748b; margin: 0 0 12px; }
+
+  pre {
+    background: #f1f5f9;
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    font-size: 0.85rem;
+  }
+}

@@ -1,0 +1,128 @@
+<div class="header-row">
+  <div>
+    <h1>Products</h1>
+    <p class="subtitle">Add, edit, and manage your gift shop catalog</p>
+  </div>
+  <div class="header-actions">
+    @if (needsIndexing) {
+      <button mat-stroked-button color="accent" (click)="indexEmbeddings()" [disabled]="indexing">
+        @if (indexing) { Indexing... } @else { Index for AI search }
+      </button>
+    }
+    <mat-form-field appearance="outline" class="filter-field">
+      <mat-label>Filter by category</mat-label>
+      <mat-select [(value)]="selectedCategoryId" (selectionChange)="onCategoryFilterChange()">
+        <mat-option value="">All categories</mat-option>
+        @for (cat of categories; track cat.id) {
+          <mat-option [value]="cat.id">{{ cat.name }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <button mat-flat-button color="primary" (click)="openDialog()">
+      <mat-icon>add</mat-icon> Add product
+    </button>
+  </div>
+</div>
+
+@if (loading) {
+  <div class="state-card">
+    <mat-spinner diameter="40"></mat-spinner>
+    <p>Loading products...</p>
+  </div>
+} @else if (error) {
+  <div class="state-card error">
+    <mat-icon>error_outline</mat-icon>
+    <p>{{ error }}</p>
+    <button mat-stroked-button (click)="load()">Retry</button>
+  </div>
+} @else if (products.length === 0) {
+  <div class="state-card empty">
+    <mat-icon>inventory_2</mat-icon>
+    <h2>No products yet</h2>
+    <p>Add your first product to start selling on WhatsApp.</p>
+    <button mat-flat-button color="primary" (click)="openDialog()">
+      <mat-icon>add</mat-icon> Add your first product
+    </button>
+  </div>
+} @else {
+  <div class="table-wrap">
+    <table mat-table [dataSource]="products" class="products-table">
+      <ng-container matColumnDef="image">
+        <th mat-header-cell *matHeaderCellDef></th>
+        <td mat-cell *matCellDef="let p">
+          @if (productImage(p); as url) {
+            @if (!isBrokenImage(url)) {
+              <img
+                [src]="url"
+                class="product-thumb"
+                alt=""
+                referrerpolicy="no-referrer"
+                (error)="onImageError(url)" />
+            } @else {
+              <div class="thumb-placeholder" title="Image failed to load"><mat-icon>broken_image</mat-icon></div>
+            }
+          } @else {
+            <div class="thumb-placeholder"><mat-icon>image</mat-icon></div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="name">
+        <th mat-header-cell *matHeaderCellDef>Name</th>
+        <td mat-cell *matCellDef="let p">
+          <strong>{{ p.name }}</strong>
+          @if (p.brand) { <div class="muted">{{ p.brand }}</div> }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="sku">
+        <th mat-header-cell *matHeaderCellDef>Product ID</th>
+        <td mat-cell *matCellDef="let p"><code>{{ p.sku || '—' }}</code></td>
+      </ng-container>
+
+      <ng-container matColumnDef="category">
+        <th mat-header-cell *matHeaderCellDef>Category</th>
+        <td mat-cell *matCellDef="let p">{{ p.category }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="price">
+        <th mat-header-cell *matHeaderCellDef>Price</th>
+        <td mat-cell *matCellDef="let p">
+          @if (p.discountPercent && p.discountPercent > 0) {
+            <span class="muted strike">₹{{ p.listPrice || p.price }}</span>
+            <strong> ₹{{ p.price }}</strong>
+          } @else {
+            ₹{{ p.price }}
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="ai">
+        <th mat-header-cell *matHeaderCellDef>AI index</th>
+        <td mat-cell *matCellDef="let p">
+          @if (p.hasEmbedding) {
+            <span class="badge ok" title="1536-dim vector stored in database">Search ready</span>
+          } @else {
+            <span class="badge warn" title="No embedding vector yet">Not indexed</span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="actions">
+        <th mat-header-cell *matHeaderCellDef>Actions</th>
+        <td mat-cell *matCellDef="let p" class="actions-cell">
+          <button mat-stroked-button color="primary" (click)="openDialog(p); $event.stopPropagation()">
+            <mat-icon>edit</mat-icon> Edit
+          </button>
+          <button mat-icon-button color="warn" (click)="delete(p); $event.stopPropagation()" aria-label="Delete">
+            <mat-icon>delete</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns;" class="product-row" (click)="openDialog(row)"></tr>
+    </table>
+  </div>
+  <p class="hint">Click a row or use <strong>Edit</strong> to modify a product.</p>
+}
