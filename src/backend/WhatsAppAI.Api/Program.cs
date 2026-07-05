@@ -1,7 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Hosting;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
 using WhatsAppAI.Api.Middleware;
@@ -30,11 +29,6 @@ try
         .WriteTo.Console());
 
     builder.Services.AddControllers();
-    builder.Services.Configure<HostOptions>(options =>
-    {
-        // Queue worker errors must not stop the whole API (admin UI, webhooks, login).
-        options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore;
-    });
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
     {

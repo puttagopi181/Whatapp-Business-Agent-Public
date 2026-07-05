@@ -205,11 +205,9 @@ public class WhatsAppWebhookController : ControllerBase
             {
                 "browse" => "show all products",
                 "cart" => "show cart",
-                "checkout" => "checkout",
                 "confirm" => "confirm order",
                 "pay_cod" => "cash on delivery",
                 "pay_online" => "pay online",
-                "start_over" => "start over",
                 var id when id.StartsWith("add_", StringComparison.Ordinal) => $"add item {id["add_".Length..]}",
                 _ => button.Title
             };

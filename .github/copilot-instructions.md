@@ -81,4 +81,4 @@ Application/Services/
 - Razorpay test API keys
 
 ## Git Workflow
-Push to: https://github.com/puttagopi181/Whatapp-Business-Agent-Public
+Push to: https://github.com/puttagopi181/Whatapp-Business-Agent-Public (branch: `sample`)

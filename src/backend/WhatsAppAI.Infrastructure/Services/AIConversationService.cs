@@ -7,7 +7,7 @@ namespace WhatsAppAI.Infrastructure.Services;
 
 public class AIConversationService : IAIConversationService
 {
-    private readonly IInferenceClient? _inferenceClient;
+    private readonly GitHubModelsClient? _gitHubModelsClient;
     private readonly AIOptions _options;
     private readonly ILogger<AIConversationService> _logger;
 
@@ -19,11 +19,11 @@ public class AIConversationService : IAIConversationService
     public AIConversationService(
         AIOptions options,
         ILogger<AIConversationService> logger,
-        IInferenceClient? inferenceClient = null)
+        GitHubModelsClient? gitHubModelsClient = null)
     {
         _options = options;
         _logger = logger;
-        _inferenceClient = inferenceClient;
+        _gitHubModelsClient = gitHubModelsClient;
     }
 
     public async Task<ConversationIntent> ExtractIntentAsync(
@@ -31,7 +31,7 @@ public class AIConversationService : IAIConversationService
         string? conversationContext = null,
         CancellationToken cancellationToken = default)
     {
-        if (!_options.IsConfigured || _inferenceClient is null)
+        if (!_options.IsConfigured || _gitHubModelsClient is null)
         {
             _logger.LogDebug("AI not configured for intent — deferring to agent tools.");
             return CreatePassthroughIntent(message);
@@ -108,7 +108,6 @@ public class AIConversationService : IAIConversationService
             For "add this to cart" / "add it" with one product recently shown → add_to_cart with productReference "1".
             For off-topic messages use off_topic (NOT general_chat).
             For thank-you, greetings mid-chat, or shop-related help use general_chat.
-            Intent labels are hints for the Copilot agent — the agent decides tools from conversation context.
             For product_question set productReference when they mention a number.
             Do not use search when they are clearly asking about items already shown — use product_question.
 
@@ -126,7 +125,7 @@ public class AIConversationService : IAIConversationService
             ? message
             : $"Conversation context:\n{conversationContext}\n\nLatest customer message: {message}";
 
-        var content = await _inferenceClient!.ChatCompleteAsync(systemPrompt, userMessage, cancellationToken);
+        var content = await _gitHubModelsClient!.ChatCompleteAsync(systemPrompt, userMessage, cancellationToken);
         var json = ExtractJson(content);
         var intent = JsonSerializer.Deserialize<ConversationIntent>(json, JsonOptions);
 

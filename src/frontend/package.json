@@ -4,7 +4,7 @@
   "description": "Angular Admin Dashboard for WhatsApp AI Commerce Platform",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve --configuration=local-api",
+    "start": "ng serve",
     "start:local-api": "ng serve --configuration=local-api",
     "start:cloud": "ng serve --configuration=cloud-api",
     "build": "ng build",

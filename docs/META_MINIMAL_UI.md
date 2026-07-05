@@ -7,7 +7,7 @@ Most confusion comes from redoing Meta UI every time. **You only need Meta UI on
 | # | Where in Meta | Action |
 |---|---------------|--------|
 | 1 | developers.facebook.com → Create App | Use case: **Connect with customers through WhatsApp** |
-| 2 | WhatsApp → Step 5 | **Add / migrate** your business phone number |
+| 2 | WhatsApp → Step 5 | **Add / migrate** business number 
 | 3 | App settings → Basic | Copy **App ID** and **App Secret** (for our script) |
 
 That's it for Meta UI.
@@ -67,8 +67,7 @@ No Meta webhook UI needed.
 
 | Number | Role |
 |--------|------|
-| Your business number | **Business (From)** — customers message this |
-| Your test numbers | **Personal** — add under Meta → To for testing only |
+
 
 ## Values cheat sheet
 

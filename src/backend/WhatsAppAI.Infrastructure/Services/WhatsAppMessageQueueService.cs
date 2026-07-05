@@ -99,23 +99,18 @@ public class WhatsAppMessageQueueService : IWhatsAppMessageQueueService
 
     public async Task MarkCompletedAsync(Guid jobId, CancellationToken cancellationToken = default)
     {
-        var now = DateTime.UtcNow;
-        var rows = await _context.QueuedWhatsAppMessages
-            .Where(q => q.Id == jobId && q.Status == WhatsAppMessageQueueStatus.Processing)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(q => q.Status, WhatsAppMessageQueueStatus.Completed)
-                    .SetProperty(q => q.CompletedAt, now)
-                    .SetProperty(q => q.UpdatedAt, now)
-                    .SetProperty(q => q.LastError, (string?)null),
-                cancellationToken);
-
-        if (rows == 0)
+        var job = await _context.QueuedWhatsAppMessages.FindAsync([jobId], cancellationToken);
+        if (job is null)
         {
-            _logger.LogWarning(
-                "Queue job {JobId} was not marked completed (reclaimed, deleted, or already finished)",
-                jobId);
+            return;
         }
+
+        var now = DateTime.UtcNow;
+        job.Status = WhatsAppMessageQueueStatus.Completed;
+        job.CompletedAt = now;
+        job.UpdatedAt = now;
+        job.LastError = null;
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task MarkFailedAsync(
@@ -124,61 +119,28 @@ public class WhatsAppMessageQueueService : IWhatsAppMessageQueueService
         bool canRetry,
         CancellationToken cancellationToken = default)
     {
-        var trimmedError = error.Length > 2000 ? error[..2000] : error;
-        var now = DateTime.UtcNow;
-        var maxAttempts = Math.Max(1, _options.QueueMaxAttempts);
-
-        var job = await _context.QueuedWhatsAppMessages
-            .AsNoTracking()
-            .Where(q => q.Id == jobId)
-            .Select(q => new { q.AttemptCount })
-            .FirstOrDefaultAsync(cancellationToken);
-
+        var job = await _context.QueuedWhatsAppMessages.FindAsync([jobId], cancellationToken);
         if (job is null)
         {
-            _logger.LogWarning("Queue job {JobId} was not marked failed (row missing)", jobId);
             return;
         }
 
-        var retry = canRetry && job.AttemptCount < maxAttempts;
-        if (retry)
+        var now = DateTime.UtcNow;
+        job.LastError = error.Length > 2000 ? error[..2000] : error;
+        job.UpdatedAt = now;
+
+        if (canRetry && job.AttemptCount < Math.Max(1, _options.QueueMaxAttempts))
         {
-            var rows = await _context.QueuedWhatsAppMessages
-                .Where(q => q.Id == jobId && q.Status == WhatsAppMessageQueueStatus.Processing)
-                .ExecuteUpdateAsync(
-                    setters => setters
-                        .SetProperty(q => q.LastError, trimmedError)
-                        .SetProperty(q => q.UpdatedAt, now)
-                        .SetProperty(q => q.Status, WhatsAppMessageQueueStatus.Pending)
-                        .SetProperty(q => q.ProcessingStartedAt, (DateTime?)null),
-                    cancellationToken);
-
-            if (rows == 0)
-            {
-                _logger.LogWarning(
-                    "Queue job {JobId} was not marked for retry (reclaimed, deleted, or already finished)",
-                    jobId);
-            }
-
-            return;
+            job.Status = WhatsAppMessageQueueStatus.Pending;
+            job.ProcessingStartedAt = null;
+        }
+        else
+        {
+            job.Status = WhatsAppMessageQueueStatus.Failed;
+            job.CompletedAt = now;
         }
 
-        var failedRows = await _context.QueuedWhatsAppMessages
-            .Where(q => q.Id == jobId && q.Status == WhatsAppMessageQueueStatus.Processing)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(q => q.LastError, trimmedError)
-                    .SetProperty(q => q.UpdatedAt, now)
-                    .SetProperty(q => q.Status, WhatsAppMessageQueueStatus.Failed)
-                    .SetProperty(q => q.CompletedAt, now),
-                cancellationToken);
-
-        if (failedRows == 0)
-        {
-            _logger.LogWarning(
-                "Queue job {JobId} was not marked failed (reclaimed, deleted, or already finished)",
-                jobId);
-        }
+        await _context.SaveChangesAsync(cancellationToken);
     }
 
     public async Task ReclaimStaleProcessingAsync(TimeSpan staleAfter, CancellationToken cancellationToken = default)

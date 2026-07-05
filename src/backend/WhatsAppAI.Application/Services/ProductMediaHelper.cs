@@ -14,92 +14,22 @@ public static class ProductMediaHelper
         bool skipAvailabilityNotes = false,
         bool sendTextWhenNoMedia = false)
     {
-        QueueMediaUrls(
-            product.GetPrimaryImageUrl(),
-            product.GetPrimaryVideoUrl(),
-            product.Name,
-            caption,
-            images,
-            videos,
-            textMessages,
-            skipAvailabilityNotes,
-            sendTextWhenNoMedia);
-    }
-
-    public static void QueueSearchResultMedia(
-        SearchResultItemState item,
-        string caption,
-        ICollection<(string Url, string Caption)> images,
-        ICollection<(string Url, string Caption)> videos,
-        ICollection<string>? textMessages = null,
-        bool skipAvailabilityNotes = false,
-        bool sendTextWhenNoMedia = false)
-    {
-        QueueMediaUrls(
-            item.ImageUrl,
-            item.VideoUrl,
-            item.Name,
-            caption,
-            images,
-            videos,
-            textMessages,
-            skipAvailabilityNotes,
-            sendTextWhenNoMedia);
-    }
-
-    /// <summary>
-    /// Queue both image and video when available (explicit media resend requests).
-    /// </summary>
-    public static void QueueSearchResultMediaAll(
-        SearchResultItemState item,
-        string caption,
-        ICollection<(string Url, string Caption)> images,
-        ICollection<(string Url, string Caption)> videos,
-        ICollection<string>? textMessages = null)
-    {
-        var imageUrl = WhatsAppMediaUrlHelper.NormalizeImageUrl(item.ImageUrl);
-        var videoUrl = WhatsAppMediaUrlHelper.NormalizeVideoUrl(item.VideoUrl);
-        var hasImage = !string.IsNullOrWhiteSpace(imageUrl);
-        var hasVideo = !string.IsNullOrWhiteSpace(videoUrl);
-
-        if (hasVideo)
-        {
-            videos.Add((videoUrl!, caption));
-        }
-
-        if (hasImage)
-        {
-            images.Add((imageUrl, caption));
-        }
-
-        if (!hasImage && !hasVideo)
-        {
-            textMessages?.Add(BuildNoMediaMessage(item.Name, caption, item.ImageUrl, item.VideoUrl));
-        }
-    }
-
-    private static void QueueMediaUrls(
-        string? rawImageUrl,
-        string? rawVideoUrl,
-        string productName,
-        string caption,
-        ICollection<(string Url, string Caption)> images,
-        ICollection<(string Url, string Caption)> videos,
-        ICollection<string>? textMessages,
-        bool skipAvailabilityNotes,
-        bool sendTextWhenNoMedia)
-    {
+        var rawImageUrl = product.GetPrimaryImageUrl();
+        var rawVideoUrl = product.GetPrimaryVideoUrl();
         var imageUrl = WhatsAppMediaUrlHelper.NormalizeImageUrl(rawImageUrl);
         var videoUrl = WhatsAppMediaUrlHelper.NormalizeVideoUrl(rawVideoUrl);
         var hasImage = !string.IsNullOrWhiteSpace(imageUrl);
         var hasVideo = !string.IsNullOrWhiteSpace(videoUrl);
 
-        if (skipAvailabilityNotes && sendTextWhenNoMedia && textMessages is not null && !hasImage && !hasVideo)
+        // When sendTextWhenNoMedia is set (named recipient / show-all), always queue the text card
+        // first. Media is sent afterward as enrichment — Meta often accepts image API calls but
+        // never delivers when the URL is unreachable, so text-first guarantees WhatsApp delivery.
+        if (skipAvailabilityNotes && sendTextWhenNoMedia && textMessages is not null)
         {
             textMessages.Add(caption);
         }
 
-        // One media message per product in search results — prefer video when both exist.
+        // One media message per product — prefer video when both exist (fewer API calls).
         if (hasVideo)
         {
             videos.Add((videoUrl!, caption));
@@ -114,27 +44,78 @@ public static class ProductMediaHelper
             return;
         }
 
-        if (!hasImage && !hasVideo)
+        var note = BuildAvailabilityNote(product.Name, hasImage, hasVideo);
+        if (!string.IsNullOrWhiteSpace(note))
         {
-            textMessages?.Add(BuildNoMediaMessage(productName, caption, rawImageUrl, rawVideoUrl));
+            textMessages?.Add(note);
+        }
+        else if (!hasImage && !hasVideo)
+        {
+            textMessages?.Add($"{caption}\n(No photo or video available for this item yet.)");
         }
     }
 
-    private static string BuildNoMediaMessage(
-        string productName,
+    public static void QueueSearchResultMedia(
+        SearchResultItemState item,
         string caption,
-        string? rawImageUrl,
-        string? rawVideoUrl)
+        ICollection<(string Url, string Caption)> images,
+        ICollection<(string Url, string Caption)> videos,
+        ICollection<string>? textMessages = null,
+        bool skipAvailabilityNotes = false,
+        bool sendTextWhenNoMedia = false)
     {
-        var issue = WhatsAppMediaUrlHelper.DescribeMediaIssue(rawImageUrl, rawVideoUrl);
-        if (!string.IsNullOrWhiteSpace(issue))
+        var imageUrl = WhatsAppMediaUrlHelper.NormalizeImageUrl(item.ImageUrl);
+        var videoUrl = WhatsAppMediaUrlHelper.NormalizeVideoUrl(item.VideoUrl);
+        var hasImage = !string.IsNullOrWhiteSpace(imageUrl);
+        var hasVideo = !string.IsNullOrWhiteSpace(videoUrl);
+
+        if (skipAvailabilityNotes && sendTextWhenNoMedia && textMessages is not null)
         {
-            return $"{caption}\n({productName}: media not deliverable on WhatsApp — {issue})";
+            textMessages.Add(caption);
         }
 
-        return $"{caption}\n(No photo or video available for {productName} yet.)";
+        if (hasVideo)
+        {
+            videos.Add((videoUrl, caption));
+        }
+        else if (hasImage)
+        {
+            images.Add((imageUrl, caption));
+        }
+
+        if (skipAvailabilityNotes)
+        {
+            return;
+        }
+
+        var note = BuildAvailabilityNote(item.Name, hasImage, hasVideo);
+        if (!string.IsNullOrWhiteSpace(note))
+        {
+            textMessages?.Add(note);
+        }
+        else if (!hasImage && !hasVideo)
+        {
+            textMessages?.Add($"{caption}\n(No photo or video available for this item yet.)");
+        }
     }
 
-    public static string BuildAvailabilityNote(string productName, bool hasImage, bool hasVideo) =>
-        string.Empty;
+    public static string BuildAvailabilityNote(string productName, bool hasImage, bool hasVideo)
+    {
+        if (hasImage && hasVideo)
+        {
+            return string.Empty;
+        }
+
+        if (hasImage)
+        {
+            return $"{productName}: photo attached (no product video yet).";
+        }
+
+        if (hasVideo)
+        {
+            return $"{productName}: video attached (no product photo yet).";
+        }
+
+        return $"{productName}: no photo or video available yet.";
+    }
 }

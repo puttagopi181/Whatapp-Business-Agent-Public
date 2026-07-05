@@ -15,7 +15,6 @@ public class WhatsAppMessageBackgroundService : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly WhatsAppOptions _options;
     private readonly ILogger<WhatsAppMessageBackgroundService> _logger;
-    private DateTime _lastStaleReclaimUtc = DateTime.MinValue;
 
     private const string LlmUnavailableMessage =
         "We're having trouble connecting to our AI assistant right now. Please try again in a moment.";
@@ -45,26 +44,12 @@ public class WhatsAppMessageBackgroundService : BackgroundService
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            await ReclaimStaleJobsIfDueAsync(stoppingToken);
-
             var processed = await TryProcessOneAsync(stoppingToken);
             if (!processed)
             {
                 await Task.Delay(pollMs, stoppingToken);
             }
         }
-    }
-
-    private async Task ReclaimStaleJobsIfDueAsync(CancellationToken cancellationToken)
-    {
-        var intervalSeconds = Math.Max(30, _options.QueueStaleReclaimIntervalSeconds);
-        if (DateTime.UtcNow - _lastStaleReclaimUtc < TimeSpan.FromSeconds(intervalSeconds))
-        {
-            return;
-        }
-
-        _lastStaleReclaimUtc = DateTime.UtcNow;
-        await ReclaimStaleJobsAsync(cancellationToken);
     }
 
     private async Task ReclaimStaleJobsAsync(CancellationToken cancellationToken)
@@ -95,23 +80,11 @@ public class WhatsAppMessageBackgroundService : BackgroundService
         try
         {
             var orchestrator = scope.ServiceProvider.GetRequiredService<IMessageOrchestrator>();
-            var timeoutSeconds = Math.Max(60, _options.QueueProcessingTimeoutSeconds);
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
-
-            try
-            {
-                await orchestrator.ProcessIncomingMessageAsync(
-                    job.CustomerPhoneNumber,
-                    job.MessageText,
-                    sendWhatsAppResponses: true,
-                    timeoutCts.Token);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                throw new TimeoutException(
-                    $"WhatsApp message processing exceeded {timeoutSeconds}s for job {job.Id}");
-            }
+            await orchestrator.ProcessIncomingMessageAsync(
+                job.CustomerPhoneNumber,
+                job.MessageText,
+                sendWhatsAppResponses: true,
+                cancellationToken);
 
             await queue.MarkCompletedAsync(job.Id, cancellationToken);
         }

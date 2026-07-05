@@ -397,5 +397,5 @@ The foundation includes:
 ---
 
 **Created**: May 24, 2026
-**Repository**: https://github.com/puttagopi181/Whatapp-Business-Agent-Public
+**Repository**: https://github.com/puttagopi181/Whatapp-Business-Agent-Public (branch: `sample`)
 **Status**: ✅ Production Ready Foundation

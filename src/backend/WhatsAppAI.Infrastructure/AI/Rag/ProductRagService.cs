@@ -27,18 +27,18 @@ public class ProductRagService : IProductRagService
         - Stay warm and concise for WhatsApp (max 320 characters unless answering a detailed product question).
         """;
 
-    private readonly IInferenceClient? _inferenceClient;
+    private readonly GitHubModelsClient? _gitHubModelsClient;
     private readonly AIOptions _aiOptions;
     private readonly ILogger<ProductRagService> _logger;
 
     public ProductRagService(
         AIOptions aiOptions,
         ILogger<ProductRagService> logger,
-        IInferenceClient? inferenceClient = null)
+        GitHubModelsClient? gitHubModelsClient = null)
     {
         _aiOptions = aiOptions;
         _logger = logger;
-        _inferenceClient = inferenceClient;
+        _gitHubModelsClient = gitHubModelsClient;
     }
 
     public async Task<string> GenerateSearchIntroAsync(
@@ -52,16 +52,15 @@ public class ProductRagService : IProductRagService
             return await GenerateNoResultsReplyAsync(userQuery, conversationContext, cancellationToken);
         }
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return $"Here are {products.Count} ideas for \"{userQuery}\":";
         }
 
-        var catalog = BuildProductContextForPresentation(products, userQuery);
+        var catalog = BuildProductContextForPresentation(products);
         const string systemPrompt = """
             You are a friendly WhatsApp gift shop assistant.
             Using ONLY the product catalog below, write a short intro (2-3 sentences) explaining why these picks match the customer's request.
-            Name the products you are presenting — stay consistent with the exact product names in the catalog.
             Follow the customer preference block strictly — never mention conflicting recipients or occasions.
             Never mention birthdays, anniversaries, or other occasions unless the customer explicitly asked for them.
             Mention discount only if list price > selling price in the data.
@@ -100,44 +99,30 @@ public class ProductRagService : IProductRagService
                 .ToList();
         }
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return products.Select((p, i) => ProductResponseFormatter.FormatProductCaption(p, i + 1)).ToList();
         }
 
         var batch = await TryGenerateCaptionBatchAsync(userQuery, products, conversationContext, cancellationToken);
-        var results = new string?[products.Count];
+        var results = new List<string>(products.Count);
 
         for (var i = 0; i < products.Count; i++)
         {
             if (i < batch.Count && !string.IsNullOrWhiteSpace(batch[i]))
             {
-                results[i] = NormalizeProductCaption(batch[i], products[i], i + 1, userQuery, conversationContext);
+                results.Add(NormalizeProductCaption(batch[i], products[i], i + 1, userQuery, conversationContext));
+                continue;
             }
+
+            var single = await TryGenerateSingleCaptionAsync(
+                userQuery, products[i], i + 1, conversationContext, cancellationToken);
+            results.Add(single is not null
+                ? NormalizeProductCaption(single, products[i], i + 1, userQuery, conversationContext)
+                : ProductResponseFormatter.FormatProductCaption(products[i], i + 1));
         }
 
-        var missingIndices = Enumerable.Range(0, products.Count)
-            .Where(i => results[i] is null)
-            .ToList();
-
-        if (missingIndices.Count > 0)
-        {
-            var singleTasks = missingIndices.Select(async i =>
-            {
-                var single = await TryGenerateSingleCaptionAsync(
-                    userQuery, products[i], i + 1, conversationContext, cancellationToken);
-                return (i, single);
-            });
-
-            foreach (var (i, single) in await Task.WhenAll(singleTasks))
-            {
-                results[i] = single is not null
-                    ? NormalizeProductCaption(single, products[i], i + 1, userQuery, conversationContext)
-                    : ProductResponseFormatter.FormatProductCaption(products[i], i + 1);
-            }
-        }
-
-        return results.Select(r => r!).ToList();
+        return results;
     }
 
     private async Task<List<string>> TryGenerateCaptionBatchAsync(
@@ -146,7 +131,7 @@ public class ProductRagService : IProductRagService
         string conversationContext,
         CancellationToken cancellationToken)
     {
-        var catalog = BuildProductContextForPresentation(products, userQuery);
+        var catalog = BuildProductContextForPresentation(products);
         var systemPrompt = $"""
             You are a friendly WhatsApp gift shop assistant.
             Write a complete WhatsApp product card for EACH catalog item, personalized to the customer's request.
@@ -164,7 +149,7 @@ public class ProductRagService : IProductRagService
 
         try
         {
-            var reply = await _inferenceClient!.ChatCompleteAsync(
+            var reply = await _gitHubModelsClient!.ChatCompleteAsync(
                 systemPrompt,
                 BuildUserMessageWithPreferences(conversationContext, userQuery, catalog),
                 cancellationToken,
@@ -191,7 +176,7 @@ public class ProductRagService : IProductRagService
         string conversationContext,
         CancellationToken cancellationToken)
     {
-        var catalog = BuildProductContextForPresentation([product], userQuery);
+        var catalog = BuildProductContextForPresentation([product]);
         const string systemPrompt = """
             You are a friendly WhatsApp gift shop assistant.
             Write ONE complete WhatsApp product card personalized to the customer preference block.
@@ -206,7 +191,7 @@ public class ProductRagService : IProductRagService
 
         try
         {
-            var reply = await _inferenceClient!.ChatCompleteAsync(
+            var reply = await _gitHubModelsClient!.ChatCompleteAsync(
                 systemPrompt,
                 BuildUserMessageWithPreferences(conversationContext, userQuery, catalog),
                 cancellationToken,
@@ -311,7 +296,7 @@ public class ProductRagService : IProductRagService
         var fallback =
             $"Added {productName} to your cart.\n\n{cartSummary}\n\nWould you like to *checkout* now, or keep browsing for more gifts?";
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return fallback;
         }
@@ -346,7 +331,7 @@ public class ProductRagService : IProductRagService
             ? "Done — your cart is cleared. What would you like to shop for next?"
             : "Your cart was already empty. Tell me who you're shopping for and I'll find something lovely.";
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return fallback;
         }
@@ -377,7 +362,7 @@ public class ProductRagService : IProductRagService
             ? "Your cart is empty. Tell me what gift you're looking for!"
             : $"{cartSummary}\n\nReply *checkout* to place your order, or tell me what else you'd like to add.";
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return fallback;
         }
@@ -403,7 +388,7 @@ public class ProductRagService : IProductRagService
         string conversationContext,
         CancellationToken cancellationToken = default)
     {
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return "Sorry, I couldn't find matching gifts in our catalog. Try different keywords or a higher budget.";
         }
@@ -433,7 +418,7 @@ public class ProductRagService : IProductRagService
         ConversationReplyScenario scenario,
         CancellationToken cancellationToken = default)
     {
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return scenario switch
             {
@@ -503,7 +488,7 @@ public class ProductRagService : IProductRagService
             ? $"Hi! Welcome to our gift shop. We have {overview.TotalInStockProducts} gifts from ₹{overview.MinPrice:0} to ₹{overview.MaxPrice:0}. What can I get for you today?"
             : "Hi! Welcome to our gift shop. What can I get for you today?";
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return fallback;
         }
@@ -533,7 +518,7 @@ public class ProductRagService : IProductRagService
             $"Welcome back! {latestOrderSummary} " +
             "Would you like an update on that order, or shall I help you find a new gift today?";
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return fallback;
         }
@@ -558,7 +543,6 @@ public class ProductRagService : IProductRagService
         int productCount,
         bool hasItemsInCart,
         string conversationContext,
-        IReadOnlyList<string>? productNames = null,
         CancellationToken cancellationToken = default)
     {
         var fallback = productCount == 1
@@ -567,17 +551,15 @@ public class ProductRagService : IProductRagService
                 ? "Tell me which one you'd like — say *add to cart*, the product name, or describe it. Say *checkout* when ready."
                 : "Say *add to cart*, name the product, or describe which one you like — no need to use numbers.";
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
-            return CustomerPreferenceHelper.TryBuildSelectionPrompt(productCount, hasItemsInCart, userMessage)
-                ?? fallback;
+            return fallback;
         }
 
         const string systemPrompt = """
             You are a friendly WhatsApp gift shop assistant.
             The customer was just shown product(s) with photos.
             Write ONE short closing line inviting them to add to cart using natural language ONLY.
-            Stay consistent with the intro — reference the same products by name when helpful.
             They can say "add to cart", "add this", "I'll take it", or name the product — numbers are optional, not required.
             Do NOT ask them to "reply with number 1" when only one product was shown.
             Do NOT mention buttons, taps, menus, or interactive UI — text-only chat.
@@ -585,14 +567,8 @@ public class ProductRagService : IProductRagService
             Plain text, no markdown, max 200 characters.
             """ + ShopRules;
 
-        var contextBuilder = new StringBuilder();
-        contextBuilder.AppendLine($"Products shown: {productCount}. Cart has items: {(hasItemsInCart ? "yes" : "no")}.");
-        if (productNames is { Count: > 0 })
-        {
-            contextBuilder.AppendLine($"Product names: {string.Join(", ", productNames)}.");
-        }
-
-        var prompt = BuildUserMessage(conversationContext, userMessage, contextBuilder.ToString());
+        var context = $"Products shown: {productCount}. Cart has items: {(hasItemsInCart ? "yes" : "no")}.";
+        var prompt = BuildUserMessage(conversationContext, userMessage, context);
 
         var reply = await CompleteOrFallbackAsync(systemPrompt, prompt, fallback, cancellationToken);
         return CustomerPreferenceHelper.SanitizeGeneratedText(reply, userMessage, conversationContext);
@@ -607,7 +583,7 @@ public class ProductRagService : IProductRagService
             ? "Fresh start! I've cleared your cart and we're beginning again. What gift can I help you find today?"
             : "Fresh start! Tell me who you're shopping for and I'll help you find the perfect gift.";
 
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return fallback;
         }
@@ -638,7 +614,7 @@ public class ProductRagService : IProductRagService
     {
         try
         {
-            var reply = await _inferenceClient!.ChatCompleteAsync(
+            var reply = await _gitHubModelsClient!.ChatCompleteAsync(
                 systemPrompt,
                 userMessage,
                 cancellationToken);
@@ -708,18 +684,14 @@ public class ProductRagService : IProductRagService
         return sb.ToString();
     }
 
-    private static string BuildProductContextForPresentation(IReadOnlyList<Product> products, string? userQuery = null)
+    private static string BuildProductContextForPresentation(IReadOnlyList<Product> products)
     {
         var sb = new StringBuilder();
         for (var i = 0; i < products.Count; i++)
         {
             var p = products[i];
             var discount = FormatDiscount(p.ListPrice, p.Price, p.DiscountPercent);
-            var tags = p.Tags.Count > 0
-                ? string.Join(", ", userQuery is null
-                    ? p.Tags
-                    : CustomerPreferenceHelper.FilterCatalogTags(p.Tags, userQuery))
-                : "none";
+            var tags = p.Tags.Count > 0 ? string.Join(", ", p.Tags) : "none";
             sb.AppendLine(
                 $"{i + 1}. {p.Name} | SKU:{p.Sku} | sell ₹{p.GetEffectivePrice()} | list ₹{p.ListPrice} | {discount} | stock {p.StockQuantity} | category {p.Category} | tags: {tags}");
         }

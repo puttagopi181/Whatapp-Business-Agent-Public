@@ -4,44 +4,38 @@ public class AIOptions
 {
     public const string SectionName = "AI";
 
+    /// <summary>
+    /// AI provider: GitHubModels or OpenAI
+    /// </summary>
+    public string Provider { get; set; } = "GitHubModels";
+
     public string ApiKey { get; set; } = string.Empty;
-    public string Model { get; set; } = "gpt-5-mini";
-    public string EmbeddingModel { get; set; } = "text-embedding-3-small";
+    public string Model { get; set; } = "openai/gpt-4o-mini";
+    public string EmbeddingModel { get; set; } = "openai/text-embedding-3-small";
     public int EmbeddingDimensions { get; set; } = 1536;
     /// <summary>One-time startup job: index products missing embeddings (uses marker file so it runs only once).</summary>
     public bool IndexMissingEmbeddingsOnce { get; set; } = false;
-    /// <summary>Delay between embedding API calls to reduce rate-limit pressure.</summary>
+    /// <summary>Delay between embedding API calls to avoid GitHub Models rate limits.</summary>
     public int EmbeddingRequestDelayMs { get; set; } = 2500;
-    public AzureOpenAIOptions AzureOpenAI { get; set; } = new();
+    public GitHubModelsOptions GitHubModels { get; set; } = new();
+
+    public bool IsGitHubModels =>
+        Provider.Equals("GitHubModels", StringComparison.OrdinalIgnoreCase);
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(ApiKey)
-        && !IsPlaceholderApiKey(ApiKey)
-        && AzureOpenAI.IsConfigured;
-
-    public string GetSkChatModelId() => AzureOpenAI.ChatDeployment;
+        && !IsPlaceholderApiKey(ApiKey);
 
     private static bool IsPlaceholderApiKey(string apiKey) =>
-        apiKey.Equals("your-azure-openai-key", StringComparison.OrdinalIgnoreCase)
+        apiKey.StartsWith("sk-your-", StringComparison.OrdinalIgnoreCase)
+        || apiKey.StartsWith("ghp_your-", StringComparison.OrdinalIgnoreCase)
+        || apiKey.StartsWith("github_pat_your-", StringComparison.OrdinalIgnoreCase)
+        || apiKey.Equals("your-github-token", StringComparison.OrdinalIgnoreCase)
         || apiKey.Contains("${", StringComparison.Ordinal);
 }
 
-public class AzureOpenAIOptions
+public class GitHubModelsOptions
 {
-    /// <summary>Resource endpoint, e.g. https://your-resource.openai.azure.com/</summary>
-    public string Endpoint { get; set; } = string.Empty;
-
-    /// <summary>Azure deployment name for chat (not the base model id).</summary>
-    public string ChatDeployment { get; set; } = string.Empty;
-
-    /// <summary>Azure deployment name for embeddings.</summary>
-    public string EmbeddingDeployment { get; set; } = string.Empty;
-
-    /// <summary>Azure OpenAI REST api-version query parameter.</summary>
-    public string ApiVersion { get; set; } = "2024-10-21";
-
-    public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(Endpoint)
-        && !string.IsNullOrWhiteSpace(ChatDeployment)
-        && !string.IsNullOrWhiteSpace(EmbeddingDeployment);
+    public string BaseUrl { get; set; } = "https://models.github.ai/inference";
+    public string ApiVersion { get; set; } = "2026-03-10";
 }

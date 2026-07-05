@@ -63,10 +63,4 @@ public class WhatsAppOptions
     public int QueuePollIntervalMs { get; set; } = 1000;
 
     public int QueueStaleProcessingMinutes { get; set; } = 10;
-
-    /// <summary>Reclaim jobs stuck in Processing during the worker loop (not only on startup).</summary>
-    public int QueueStaleReclaimIntervalSeconds { get; set; } = 60;
-
-    /// <summary>Max seconds for one queued message (agent + tools + outbound sends) before retry/fail.</summary>
-    public int QueueProcessingTimeoutSeconds { get; set; } = 180;
 }

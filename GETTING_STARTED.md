@@ -285,6 +285,6 @@ You now have a complete foundation to build the WhatsApp AI Commerce Platform. S
 
 ---
 
-**Repository**: https://github.com/puttagopi181/Whatapp-Business-Agent-Public
+**Repository**: https://github.com/puttagopi181/Whatapp-Business-Agent-Public (branch: `sample`)
 
 **Last Updated**: May 2026

@@ -268,7 +268,8 @@ public class ProductSearchService : IProductSearchService
 
         return candidates
             .Where(p => ProductSearchScoring.MatchesKeywordQuery(p, normalizedQuery))
-            .OrderByDescending(p => ProductSearchScoring.ScoreTotalFit(p, normalizedQuery))
+            .OrderByDescending(p => ProductSearchScoring.ScoreSemanticFit(
+                p, ProductSearchScoring.ExtractMeaningfulTerms(normalizedQuery)))
             .ThenBy(p => p.Price)
             .Take(limit)
             .ToList();
@@ -301,7 +302,7 @@ public class ProductSearchService : IProductSearchService
         var extras = candidates
             .Where(p => !existingIds.Contains(p.Id))
             .Where(p => !maxPrice.HasValue || p.Price <= maxPrice.Value)
-            .Select(p => (Product: p, Score: ProductSearchScoring.ScoreTotalFit(p, query, terms)))
+            .Select(p => (Product: p, Score: ProductSearchScoring.ScoreSemanticFit(p, terms)))
             .Where(x => x.Score > 0)
             .OrderByDescending(x => x.Score)
             .ThenBy(x => x.Product.Price)

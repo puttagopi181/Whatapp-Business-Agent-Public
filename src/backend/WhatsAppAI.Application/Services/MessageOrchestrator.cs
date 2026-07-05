@@ -16,6 +16,7 @@ public class MessageOrchestrator : IMessageOrchestrator
     private readonly IOrderService _orderService;
     private readonly IDeliveryService _deliveryService;
     private readonly IWhatsAppAgentService _agentService;
+    private readonly IAIConversationService _aiConversation;
     private readonly IAgentActivityService _agentActivity;
     private readonly IShopSettingsService _shopSettings;
     private readonly IConfiguration _configuration;
@@ -29,6 +30,7 @@ public class MessageOrchestrator : IMessageOrchestrator
         IOrderService orderService,
         IDeliveryService deliveryService,
         IWhatsAppAgentService agentService,
+        IAIConversationService aiConversation,
         IAgentActivityService agentActivity,
         IShopSettingsService shopSettings,
         IConfiguration configuration,
@@ -41,6 +43,7 @@ public class MessageOrchestrator : IMessageOrchestrator
         _orderService = orderService;
         _deliveryService = deliveryService;
         _agentService = agentService;
+        _aiConversation = aiConversation;
         _agentActivity = agentActivity;
         _shopSettings = shopSettings;
         _configuration = configuration;
@@ -78,38 +81,69 @@ public class MessageOrchestrator : IMessageOrchestrator
 
         var session = await _sessionService.GetSessionStateAsync(conversation, cancellationToken);
         var chatContext = await _chatContextService.BuildPromptContextAsync(conversation.Id, cancellationToken);
+        var classifiedIntent = await _aiConversation.ExtractIntentAsync(messageText, chatContext, cancellationToken);
+
+        var checkoutInProgress = CheckoutFlowHelper.IsCheckoutInProgress(session, _deliveryService);
+
+        var sessionReset = false;
+        if (await _sessionService.TryFreshStartOnGreetingAsync(
+                conversation, session, classifiedIntent.Intent, idleBeforeMessage, cancellationToken))
+        {
+            sessionReset = true;
+        }
+        else if (!checkoutInProgress
+                 && classifiedIntent.RecommendFreshSession
+                 && await _sessionService.TryFreshStartForNewShoppingAsync(
+                     conversation, session, classifiedIntent.RecommendFreshSession, cancellationToken))
+        {
+            sessionReset = true;
+        }
+
+        if (sessionReset)
+        {
+            session = await _sessionService.GetSessionStateAsync(conversation, cancellationToken);
+            _logger.LogInformation("Fresh shopping session for {Phone}", customerPhoneNumber);
+        }
 
         var customerMessageCount = await _sessionService.GetCustomerMessageCountSinceContextAsync(
             conversation, cancellationToken);
         var isFirstContact = customerMessageCount == 1;
 
         var chatTurns = await _chatContextService.GetSessionMessagesAsync(conversation.Id, cancellationToken);
+        var sessionStateContext = BuildSessionStateContext(session, isFirstContact);
+
+        ApplyCheckoutSessionIntentOverrides(session, classifiedIntent, messageText, _deliveryService);
+
+        if (CheckoutFlowHelper.IsAwaitingPaymentMethod(session, _deliveryService)
+            && string.IsNullOrWhiteSpace(classifiedIntent.PaymentMethod))
+        {
+            classifiedIntent.PaymentMethod = PaymentMethodHelper.NormalizeChoice(messageText);
+        }
 
         _logger.LogInformation(
-            "Agent turn for {Phone} (firstContact={FirstContact}): {Preview}",
-            customerPhoneNumber,
-            isFirstContact,
+            "Checkout-adjusted intent '{Intent}' for message: {Preview}",
+            classifiedIntent.Intent,
             messageText.Length > 80 ? messageText[..80] + "…" : messageText);
 
         if (!_agentService.IsEnabled)
         {
             _logger.LogWarning("SK agent disabled (AI not configured) for {Phone}", customerPhoneNumber);
             return await RunLlmUnavailableAsync(
-                customerPhoneNumber, conversation, messageText, sendWhatsAppResponses, session, cancellationToken);
+                customerPhoneNumber, conversation, messageText, sendWhatsAppResponses, cancellationToken);
         }
 
         try
         {
             return await RunAgentAsync(
                 customerPhoneNumber, conversation, messageText, session,
-                chatTurns, chatContext, isFirstContact,
-                sendWhatsAppResponses, cancellationToken);
+                chatTurns, sessionStateContext, chatContext, isFirstContact,
+                sendWhatsAppResponses, classifiedIntent, cancellationToken);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Order agent threw for {Phone}", customerPhoneNumber);
             return await RunLlmUnavailableAsync(
-                customerPhoneNumber, conversation, messageText, sendWhatsAppResponses, session, cancellationToken);
+                customerPhoneNumber, conversation, messageText, sendWhatsAppResponses, cancellationToken);
         }
     }
 
@@ -121,7 +155,6 @@ public class MessageOrchestrator : IMessageOrchestrator
         Conversation conversation,
         string messageText,
         bool sendWhatsAppResponses,
-        ConversationSessionState session,
         CancellationToken cancellationToken,
         string? fallbackMessage = null)
     {
@@ -141,7 +174,6 @@ public class MessageOrchestrator : IMessageOrchestrator
                 result.ResponseMessages,
                 [],
                 [],
-                session,
                 cancellationToken,
                 appendResetHint: false);
         }
@@ -155,22 +187,24 @@ public class MessageOrchestrator : IMessageOrchestrator
         string messageText,
         ConversationSessionState session,
         IReadOnlyList<Application.Models.ChatTurn> chatHistory,
+        string sessionStateContext,
         string ragConversationContext,
         bool isFirstContact,
         bool sendWhatsAppResponses,
+        ConversationIntent classifiedIntent,
         CancellationToken cancellationToken)
     {
         var agentResult = await _agentService.RunAsync(
             customerPhoneNumber, messageText, session,
-            chatHistory, sessionStateContext: string.Empty, ragConversationContext,
+            chatHistory, sessionStateContext, ragConversationContext,
             conversation.Id, isFirstContact,
-            classifiedIntent: null, cancellationToken);
+            classifiedIntent, cancellationToken);
 
         if (agentResult.LlmUnavailable)
         {
             _logger.LogWarning("SK agent reported LLM unavailable for {Phone}", customerPhoneNumber);
             return await RunLlmUnavailableAsync(
-                customerPhoneNumber, conversation, messageText, sendWhatsAppResponses, session, cancellationToken);
+                customerPhoneNumber, conversation, messageText, sendWhatsAppResponses, cancellationToken);
         }
 
         _logger.LogInformation(
@@ -212,55 +246,21 @@ public class MessageOrchestrator : IMessageOrchestrator
         if (sendWhatsAppResponses)
         {
             var outbound = ConsolidateOutboundMessages(agentResult.TextMessages);
-            await TryAppendShopContactAsync(outbound, agentResult.ToolsInvoked, cancellationToken);
+            await TryAppendShopContactAsync(outbound, classifiedIntent.Intent, cancellationToken);
             await SendAllResponsesAsync(
                 customerPhoneNumber, conversation,
                 outbound,
                 agentResult.Images, agentResult.Videos,
-                session,
                 cancellationToken,
-                appendResetHint: ShouldAppendResetHint(isFirstContact, agentResult, session));
+                appendResetHint: !isFirstContact);
 
             foreach (var (body, buttons) in agentResult.ButtonMessages)
             {
-                await DelayBetweenWhatsAppSendsAsync(GetInterMessageDelayMs(), cancellationToken);
-                if (await SafeSendButtonsAsync(customerPhoneNumber, body, buttons))
-                {
-                    var transcript = WhatsAppQuickActionButtons.FormatTranscriptLabel(body, buttons);
-                    await _sessionService.AddMessageAsync(
-                        conversation, "system", transcript, isFromCustomer: false, cancellationToken: cancellationToken);
-                }
+                await _whatsAppService.SendInteractiveButtonsAsync(customerPhoneNumber, body, buttons);
             }
         }
 
         return result;
-    }
-
-    private static bool ShouldAppendResetHint(
-        bool isFirstContact,
-        WhatsAppAgentResult agentResult,
-        ConversationSessionState session)
-    {
-        if (isFirstContact || agentResult.ToolsInvoked.Count == 0)
-        {
-            return false;
-        }
-
-        if (agentResult.ButtonMessages.Count > 0)
-        {
-            return false;
-        }
-
-        var conversationalOnly = agentResult.ToolsInvoked.All(t =>
-            t is "send_conversational_reply" or "redirect_off_topic" or "ask_gift_clarification");
-
-        return !conversationalOnly
-            && agentResult.ToolsInvoked.Any(t =>
-                t.StartsWith("search_", StringComparison.Ordinal)
-                || t.StartsWith("filter_", StringComparison.Ordinal)
-                || t.StartsWith("browse_", StringComparison.Ordinal)
-                || t is "list_all_products" or "view_cart" or "start_checkout"
-                || t is "add_to_cart" or "add_to_cart_from_message" or "confirm_order" or "select_payment_method");
     }
 
     private async Task SendAllResponsesAsync(
@@ -269,7 +269,6 @@ public class MessageOrchestrator : IMessageOrchestrator
         List<string> responses,
         List<(string Url, string Caption)> imageResponses,
         List<(string Url, string Caption)> videoResponses,
-        ConversationSessionState session,
         CancellationToken cancellationToken,
         bool appendResetHint = true)
     {
@@ -279,18 +278,10 @@ public class MessageOrchestrator : IMessageOrchestrator
 
         foreach (var text in responses)
         {
+            await _sessionService.AddMessageAsync(conversation, "system", text, isFromCustomer: false, cancellationToken: cancellationToken);
             if (await SafeSendTextAsync(customerPhoneNumber, text))
             {
-                await _sessionService.AddMessageAsync(
-                    conversation, "system", text, isFromCustomer: false, cancellationToken: cancellationToken);
                 deliveredToWhatsApp.Add(text.Trim());
-            }
-            else
-            {
-                _logger.LogWarning(
-                    "WhatsApp text failed for {Phone}; not saving to conversation transcript ({Length} chars)",
-                    customerPhoneNumber,
-                    text.Length);
             }
 
             await DelayBetweenWhatsAppSendsAsync(interMessageDelayMs, cancellationToken);
@@ -299,18 +290,17 @@ public class MessageOrchestrator : IMessageOrchestrator
         foreach (var (url, caption) in imageResponses)
         {
             var trimmedCaption = caption.Trim();
+            if (loggedCaptions.Add(trimmedCaption))
+            {
+                await _sessionService.AddMessageAsync(conversation, "system", caption, isFromCustomer: false, cancellationToken: cancellationToken);
+            }
+
             var textAlreadyDelivered = deliveredToWhatsApp.Contains(trimmedCaption);
             var mediaCaption = textAlreadyDelivered ? string.Empty : caption;
 
             var sent = await SafeSendImageAsync(customerPhoneNumber, url, mediaCaption);
             if (sent)
             {
-                if (loggedCaptions.Add(trimmedCaption))
-                {
-                    await _sessionService.AddMessageAsync(
-                        conversation, "system", caption, isFromCustomer: false, cancellationToken: cancellationToken);
-                }
-
                 deliveredToWhatsApp.Add(trimmedCaption);
             }
             else if (!textAlreadyDelivered && !deliveredToWhatsApp.Contains(trimmedCaption))
@@ -320,8 +310,6 @@ public class MessageOrchestrator : IMessageOrchestrator
                     : $"{caption}\n\nView image: {url}";
                 if (await SafeSendTextAsync(customerPhoneNumber, fallback))
                 {
-                    await _sessionService.AddMessageAsync(
-                        conversation, "system", caption, isFromCustomer: false, cancellationToken: cancellationToken);
                     deliveredToWhatsApp.Add(trimmedCaption);
                 }
             }
@@ -332,18 +320,17 @@ public class MessageOrchestrator : IMessageOrchestrator
         foreach (var (url, caption) in videoResponses)
         {
             var trimmedCaption = caption.Trim();
+            if (loggedCaptions.Add(trimmedCaption))
+            {
+                await _sessionService.AddMessageAsync(conversation, "system", caption, isFromCustomer: false, cancellationToken: cancellationToken);
+            }
+
             var textAlreadyDelivered = deliveredToWhatsApp.Contains(trimmedCaption);
             var mediaCaption = textAlreadyDelivered ? string.Empty : caption;
 
             var sent = await SafeSendVideoAsync(customerPhoneNumber, url, mediaCaption);
             if (sent)
             {
-                if (loggedCaptions.Add(trimmedCaption))
-                {
-                    await _sessionService.AddMessageAsync(
-                        conversation, "system", caption, isFromCustomer: false, cancellationToken: cancellationToken);
-                }
-
                 deliveredToWhatsApp.Add(trimmedCaption);
             }
             else if (!textAlreadyDelivered && !deliveredToWhatsApp.Contains(trimmedCaption))
@@ -353,8 +340,6 @@ public class MessageOrchestrator : IMessageOrchestrator
                     : $"{caption}\n\nView video: {url}";
                 if (await SafeSendTextAsync(customerPhoneNumber, fallback))
                 {
-                    await _sessionService.AddMessageAsync(
-                        conversation, "system", caption, isFromCustomer: false, cancellationToken: cancellationToken);
                     deliveredToWhatsApp.Add(trimmedCaption);
                 }
             }
@@ -362,52 +347,24 @@ public class MessageOrchestrator : IMessageOrchestrator
             await DelayBetweenWhatsAppSendsAsync(interMessageDelayMs, cancellationToken);
         }
 
-        if (appendResetHint && _conversationOptions.AppendResetHintToReplies)
+        if (appendResetHint
+            && _conversationOptions.AppendResetHintToReplies
+            && responses.Count <= 2
+            && (responses.Count > 0 || imageResponses.Count > 0 || videoResponses.Count > 0))
         {
-            var (body, buttons) = WhatsAppQuickActionButtons.ForSession(session, _deliveryService);
-            await SendQuickActionButtonsAsync(
-                customerPhoneNumber,
-                conversation,
-                body,
-                buttons,
-                cancellationToken);
-        }
-    }
-
-    private async Task SendQuickActionButtonsAsync(
-        string customerPhoneNumber,
-        Conversation conversation,
-        string body,
-        IReadOnlyList<(string Id, string Title)> buttons,
-        CancellationToken cancellationToken)
-    {
-        await DelayBetweenWhatsAppSendsAsync(GetInterMessageDelayMs(), cancellationToken);
-
-        if (await SafeSendButtonsAsync(customerPhoneNumber, body, buttons))
-        {
-            var transcript = WhatsAppQuickActionButtons.FormatTranscriptLabel(body, buttons);
+            const string hint = SessionResetPrompts.ReplyHint;
             await _sessionService.AddMessageAsync(
-                conversation, "system", transcript, isFromCustomer: false, cancellationToken: cancellationToken);
-        }
-        else
-        {
-            _logger.LogWarning(
-                "WhatsApp quick-action buttons failed for {Phone}; falling back to text hint",
-                customerPhoneNumber);
-            if (await SafeSendTextAsync(customerPhoneNumber, SessionResetPrompts.ReplyHint))
-            {
-                await _sessionService.AddMessageAsync(
-                    conversation, "system", SessionResetPrompts.ReplyHint, isFromCustomer: false, cancellationToken: cancellationToken);
-            }
+                conversation, "system", hint, isFromCustomer: false, cancellationToken: cancellationToken);
+            await SafeSendTextAsync(customerPhoneNumber, hint);
         }
     }
 
     private async Task TryAppendShopContactAsync(
         List<string> responses,
-        IReadOnlyList<string> toolsInvoked,
+        string intent,
         CancellationToken cancellationToken)
     {
-        if (!toolsInvoked.Contains("get_shop_overview"))
+        if (intent is not "greeting" and not "help")
         {
             return;
         }
@@ -446,47 +403,21 @@ public class MessageOrchestrator : IMessageOrchestrator
 
     private async Task<bool> SafeSendTextAsync(string phone, string text)
     {
-        for (var attempt = 1; attempt <= 2; attempt++)
-        {
-            try
-            {
-                var sent = await _whatsAppService.SendMessageAsync(phone, text);
-                if (sent)
-                {
-                    return true;
-                }
-
-                _logger.LogWarning(
-                    "WhatsApp text not delivered to {Phone} (attempt {Attempt})",
-                    phone,
-                    attempt);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to send WhatsApp text to {Phone} (attempt {Attempt})", phone, attempt);
-            }
-
-            if (attempt == 1)
-            {
-                await Task.Delay(800);
-            }
-        }
-
-        return false;
-    }
-
-    private async Task<bool> SafeSendButtonsAsync(
-        string phone,
-        string body,
-        IReadOnlyList<(string Id, string Title)> buttons)
-    {
         try
         {
-            return await _whatsAppService.SendInteractiveButtonsAsync(phone, body, buttons);
+            var sent = await _whatsAppService.SendMessageAsync(phone, text);
+            if (!sent)
+            {
+                _logger.LogWarning(
+                    "WhatsApp text not delivered to {Phone} (SendMessageAsync returned false — check Meta API config)",
+                    phone);
+            }
+
+            return sent;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to send WhatsApp buttons to {Phone}", phone);
+            _logger.LogError(ex, "Failed to send WhatsApp text to {Phone}", phone);
             return false;
         }
     }
@@ -559,6 +490,32 @@ public class MessageOrchestrator : IMessageOrchestrator
         return result;
     }
 
+    private static void ApplyCheckoutSessionIntentOverrides(
+        ConversationSessionState session,
+        ConversationIntent intent,
+        string messageText,
+        IDeliveryService delivery)
+    {
+        if (CheckoutFlowHelper.IsAwaitingPaymentMethod(session, delivery))
+        {
+            intent.Intent = "select_payment_method";
+            return;
+        }
+
+        if (CheckoutFlowHelper.IsAwaitingContactPhone(session, delivery))
+        {
+            intent.Intent = "set_contact_phone";
+            return;
+        }
+
+        if (session.Cart.Count > 0
+            && !delivery.IsAddressReadyForOrder(session.Delivery)
+            && CheckoutFlowHelper.TryExtractPincode(messageText, out _))
+        {
+            intent.Intent = "provide_delivery_address";
+        }
+    }
+
     private int GetInterMessageDelayMs()
     {
         var raw = _configuration["WhatsApp:InterMessageDelayMs"];
@@ -571,5 +528,77 @@ public class MessageOrchestrator : IMessageOrchestrator
         {
             await Task.Delay(delayMs, cancellationToken);
         }
+    }
+
+    private string FormatServedPincodes() =>
+        string.Join(", ", _deliveryService.GetServedPincodes());
+
+    private string BuildSessionStateContext(ConversationSessionState session, bool isFirstContact)
+    {
+        var lines = new List<string>
+        {
+            "AUTHORITATIVE SESSION STATE (trust this — NOT chat history — for cart and checkout):"
+        };
+
+        if (isFirstContact)
+        {
+            lines.Add("SESSION: first customer message in this shopping session.");
+        }
+
+        if (CheckoutFlowHelper.IsCheckoutInProgress(session, _deliveryService))
+        {
+            lines.Add("CHECKOUT IN PROGRESS — cart has items, delivery NOT complete yet.");
+            lines.Add("Customer is likely sharing delivery details — use set_delivery_address_from_message, NOT search_products.");
+        }
+        else if (CheckoutFlowHelper.IsAwaitingContactPhone(session, _deliveryService))
+        {
+            lines.Add("CHECKOUT: address saved — waiting for contact phone (set_contact_phone or SAME).");
+        }
+        else if (session.AwaitingPaymentMethod)
+        {
+            lines.Add("CHECKOUT: delivery complete — waiting for payment method. Call select_payment_method with cod or razorpay when customer chooses.");
+        }
+
+        if (session.Cart.Count > 0)
+        {
+            var total = session.Cart.Sum(i => i.UnitPrice * i.Quantity);
+            lines.Add($"CART: {session.Cart.Count} item(s), ₹{total:0} total.");
+            foreach (var item in session.Cart)
+            {
+                lines.Add($"  • {item.Name} x{item.Quantity}");
+            }
+        }
+        else
+        {
+            lines.Add("CART: EMPTY — customer has NOT added anything yet. Do NOT say items are in their cart.");
+        }
+
+        if (session.Delivery.HasAnyField)
+        {
+            lines.Add(_deliveryService.IsAddressReadyForOrder(session.Delivery)
+                ? $"DELIVERY SAVED: {ProductResponseFormatter.FormatDeliverySummary(session.Delivery)}"
+                : $"DELIVERY PARTIAL (incomplete or unserved pincode): {ProductResponseFormatter.FormatDeliverySummary(session.Delivery)}");
+        }
+        else if (session.Cart.Count > 0)
+        {
+            lines.Add($"DELIVERY: not collected — served pincodes in {_deliveryService.ServiceAreaLabel}: {FormatServedPincodes()}");
+        }
+
+        if (session.LastSearchResults.Count > 0)
+        {
+            if (!string.IsNullOrWhiteSpace(session.LastSearchQuery))
+            {
+                lines.Add(
+                    $"LAST SHOWN LIST: \"{session.LastSearchQuery}\" ({(session.LastResultsFromCatalogList ? "full catalog" : "search shortlist")}, {session.LastSearchResults.Count} items)");
+            }
+
+            lines.Add("Last shown products:");
+            foreach (var item in session.LastSearchResults)
+            {
+                lines.Add($"  {item.Index}. {item.Name} — ₹{item.Price}");
+            }
+        }
+
+        return string.Join("\n", lines);
     }
 }

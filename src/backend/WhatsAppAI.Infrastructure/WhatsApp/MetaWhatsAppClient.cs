@@ -25,37 +25,15 @@ public class MetaWhatsAppClient
 
     public async Task SendTextMessageAsync(string toPhoneNumber, string message, CancellationToken cancellationToken = default)
     {
-        foreach (var chunk in SplitText(message, 4096))
+        var payload = new
         {
-            var payload = new
-            {
-                messaging_product = "whatsapp",
-                to = NormalizePhoneNumber(toPhoneNumber),
-                type = "text",
-                text = new { body = chunk }
-            };
+            messaging_product = "whatsapp",
+            to = NormalizePhoneNumber(toPhoneNumber),
+            type = "text",
+            text = new { body = message }
+        };
 
-            await SendPayloadAsync(payload, cancellationToken);
-        }
-    }
-
-    private static IEnumerable<string> SplitText(string message, int maxLength)
-    {
-        if (string.IsNullOrEmpty(message))
-        {
-            yield break;
-        }
-
-        if (message.Length <= maxLength)
-        {
-            yield return message;
-            yield break;
-        }
-
-        for (var i = 0; i < message.Length; i += maxLength)
-        {
-            yield return message.Substring(i, Math.Min(maxLength, message.Length - i));
-        }
+        await SendPayloadAsync(payload, cancellationToken);
     }
 
     public async Task SendImageMessageAsync(

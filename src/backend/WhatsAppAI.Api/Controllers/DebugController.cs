@@ -110,7 +110,7 @@ public class DebugController : ControllerBase
         var options = _configuration.GetSection(AIOptions.SectionName).Get<AIOptions>() ?? new AIOptions();
         if (!options.IsConfigured)
         {
-            return BadRequest(new { error = "Configure AI:ApiKey and AI:AzureOpenAI before generating embeddings." });
+            return BadRequest(new { error = "Configure a valid AI:ApiKey (GitHub PAT or OpenAI key) before generating embeddings." });
         }
 
         var productsWithoutEmbeddings = await _context.Products
@@ -135,65 +135,6 @@ public class DebugController : ControllerBase
         {
             generated = productsWithoutEmbeddings.Count,
             totalWithEmbeddings
-        });
-    }
-
-    [HttpPost("ai-ping")]
-    public async Task<ActionResult<object>> PingAi(CancellationToken cancellationToken)
-    {
-        if (!IsDevelopmentEnvironment())
-        {
-            return NotFound();
-        }
-
-        var options = _configuration.GetSection(AIOptions.SectionName).Get<AIOptions>() ?? new AIOptions();
-        if (!options.IsConfigured)
-        {
-            return BadRequest(new { error = "AI:ApiKey is not configured." });
-        }
-
-        string? directChatPreview = null;
-        string? directChatError = null;
-        try
-        {
-            var inferenceClient = HttpContext.RequestServices.GetService<IInferenceClient>();
-            if (inferenceClient is not null)
-            {
-                directChatPreview = await inferenceClient.ChatCompleteAsync(
-                    "You are a test assistant.",
-                    "Reply with exactly: pong",
-                    cancellationToken,
-                    maxTokens: 16);
-            }
-        }
-        catch (Exception ex)
-        {
-            directChatError = ex.Message;
-        }
-
-        var result = await _messageOrchestrator.ProcessIncomingMessageAsync(
-            "919999999999",
-            "Hi",
-            sendWhatsAppResponses: false,
-            cancellationToken);
-
-        return Ok(new
-        {
-            configured = true,
-            model = options.Model,
-            skDeployment = options.GetSkChatModelId(),
-            azureEndpoint = options.AzureOpenAI.Endpoint,
-            azureChatDeployment = options.AzureOpenAI.ChatDeployment,
-            azureEmbeddingDeployment = options.AzureOpenAI.EmbeddingDeployment,
-            intent = result.Intent,
-            toolsInvoked = result.ToolsInvoked,
-            responsePreview = result.ResponseMessages.FirstOrDefault()?.Length > 120
-                ? result.ResponseMessages.First()[..120] + "…"
-                : result.ResponseMessages.FirstOrDefault(),
-            productsFound = result.ProductsFound,
-            ok = result.Intent is not "llm_unavailable" && result.ToolsInvoked.Count > 0,
-            directChatPreview,
-            directChatError
         });
     }
 

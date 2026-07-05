@@ -3,7 +3,7 @@ namespace WhatsAppAI.Application.Services;
 public static class SessionResetPrompts
 {
     public const string ReplyHint =
-        "Tip: tap *Start over* below or type *start over* anytime to begin fresh.";
+        "Tip: say *start over* anytime to reset the conversation and begin fresh.";
 
     public const string OrderConfirmationFooter =
         "We'll notify you when your order is packed and shipped. Reply *cart* to shop more, or *start over* to reset the conversation.";

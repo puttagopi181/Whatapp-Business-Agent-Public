@@ -2,7 +2,7 @@
 
 ## 1. Create a Supabase project (one-time)
 
-1. Go to [https://supabase.com/dashboard](https://supabase.com/dashboard) and sign in
+1. Go to [https://supabase.com/dashboard](https://supabase.com/dashboard) and sign in as 
 2. Click **New project**
 3. Choose organization, name (e.g. `whatsapp-ai-commerce`), region, and set a **database password**
    - Save that password — you need it for the connection string
@@ -46,7 +46,7 @@ From `src/backend/WhatsAppAI.Api`:
 
 ```powershell
 # Replace YOUR_PROJECT_REF with the id from your host (db.YOUR_PROJECT_REF.supabase.co)
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=db.YOUR_PROJECT_REF.supabase.co;Port=5432;Database=postgres;Username=postgres;Password=YOUR_DB_PASSWORD;SSL Mode=Require;Trust Server Certificate=true;Include Error Detail=true"
+
 ```
 
 User secrets override `appsettings.Development.json` and are stored locally (not in git).

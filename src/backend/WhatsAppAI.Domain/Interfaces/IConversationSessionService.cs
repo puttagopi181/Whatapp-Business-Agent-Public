@@ -110,7 +110,6 @@ public class ConversationSessionState
     public DeliveryAddressState Delivery { get; set; } = new();
     public string LastSearchQuery { get; set; } = string.Empty;
     public bool LastResultsFromCatalogList { get; set; }
-    public Guid? LastFocusedProductId { get; set; }
     /// <summary>Customer must pick COD or online pay before the order is placed.</summary>
     public bool AwaitingPaymentMethod { get; set; }
 }

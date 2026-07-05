@@ -5,7 +5,7 @@ public class AdminOptions
     public const string SectionName = "Admin";
 
     public string Email { get; set; } = "admin@giftshop.com";
-    public string Password { get; set; } = "admin123";
+    public string Password { get; set; } = string.Empty;
 }
 
 public class JwtOptions

@@ -12,7 +12,7 @@ namespace WhatsAppAI.Infrastructure.AI;
 /// </summary>
 public class DeliveryAddressParserService : IDeliveryAddressParser
 {
-    private readonly IInferenceClient? _inferenceClient;
+    private readonly GitHubModelsClient? _gitHubModelsClient;
     private readonly AIOptions _aiOptions;
     private readonly ILogger<DeliveryAddressParserService> _logger;
 
@@ -24,11 +24,11 @@ public class DeliveryAddressParserService : IDeliveryAddressParser
     public DeliveryAddressParserService(
         AIOptions aiOptions,
         ILogger<DeliveryAddressParserService> logger,
-        IInferenceClient? inferenceClient = null)
+        GitHubModelsClient? gitHubModelsClient = null)
     {
         _aiOptions = aiOptions;
         _logger = logger;
-        _inferenceClient = inferenceClient;
+        _gitHubModelsClient = gitHubModelsClient;
     }
 
     public async Task<ParsedDeliveryAddress?> ParseAsync(
@@ -45,7 +45,7 @@ public class DeliveryAddressParserService : IDeliveryAddressParser
             return null;
         }
 
-        if (_aiOptions.IsConfigured && _inferenceClient is not null)
+        if (_aiOptions.IsConfigured && _gitHubModelsClient is not null)
         {
             try
             {
@@ -84,7 +84,7 @@ public class DeliveryAddressParserService : IDeliveryAddressParser
             The customer is placing an order — this is NOT a product search.
             """;
 
-        var content = await _inferenceClient!.ChatCompleteAsync(
+        var content = await _gitHubModelsClient!.ChatCompleteAsync(
             systemPrompt,
             customerMessage,
             cancellationToken,

@@ -23,7 +23,7 @@ export class LoginComponent {
   loading = false;
 
   form = this.fb.group({
-    email: ['admin@giftshop.com', [Validators.required, Validators.email]],
+    email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required]
   });
 
@@ -40,14 +40,8 @@ export class LoginComponent {
     const { email, password } = this.form.getRawValue();
     this.auth.login(email!, password!).subscribe({
       next: () => this.router.navigate(['/dashboard']),
-      error: (err) => {
-        if (err.status === 401) {
-          this.error = 'Invalid email or password.';
-        } else if (err.status === 0) {
-          this.error = 'Cannot reach the API. Start the backend locally, or run the UI with npm run start:cloud for Render.';
-        } else {
-          this.error = err.error?.error ?? `Login failed (${err.status}).`;
-        }
+      error: () => {
+        this.error = 'Invalid email or password';
         this.loading = false;
       },
       complete: () => { this.loading = false; }

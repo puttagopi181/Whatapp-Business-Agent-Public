@@ -13,7 +13,6 @@ public class GiftShopAgentContext
     public string ConversationContext { get; private set; } = string.Empty;
     public ConversationSessionState Session { get; private set; } = new();
     public ConversationIntent? ClassifiedIntent { get; private set; }
-    public bool IsFirstContact { get; private set; }
 
     public List<string> TextMessages { get; } = [];
     public List<(string Url, string Caption)> Images { get; } = [];
@@ -31,8 +30,7 @@ public class GiftShopAgentContext
         string userMessage,
         string conversationContext,
         Guid? conversationId = null,
-        ConversationIntent? classifiedIntent = null,
-        bool isFirstContact = false)
+        ConversationIntent? classifiedIntent = null)
     {
         CustomerPhone = customerPhone;
         Session = session;
@@ -40,7 +38,6 @@ public class GiftShopAgentContext
         ConversationContext = conversationContext;
         ConversationId = conversationId;
         ClassifiedIntent = classifiedIntent;
-        IsFirstContact = isFirstContact;
         TextMessages.Clear();
         Images.Clear();
         Videos.Clear();
@@ -63,5 +60,4 @@ public class GiftShopAgentContext
         ButtonMessages.Clear();
         ListMessages.Clear();
     }
-
 }

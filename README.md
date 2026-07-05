@@ -1,215 +1,216 @@
 # WhatsApp AI Commerce Platform
 
-AI-powered gift shop on WhatsApp: customers chat naturally to search, view products, cart, and checkout; shop owners manage catalog, orders, and tracking in an Angular admin dashboard.
+A low-cost AI-powered commerce platform where customers interact entirely through WhatsApp and shop owners manage products through an Angular admin dashboard.
 
-**Active branch:** `feature/copilot-agent` — Semantic Kernel **Copilot agent** (tool-calling LLM). No intent classifier or hybrid routing for normal chat.
+## 🎯 MVP Use Case
+Gift shop commerce assistant with AI-powered product discovery and recommendations.
 
-## What it does
+## 🏗️ Architecture
 
-| Channel | Role |
-|---------|------|
-| **WhatsApp** | Customer-facing concierge — search, media, cart, checkout, order status |
-| **Admin UI** | Products, categories, orders, conversations, agent activity, shop settings |
-| **API** | Webhooks, queue worker, SK agent, RAG, payments, embeddings |
-
-## Architecture
-
-```text
+```
 Customer WhatsApp
         ↓
-Meta WhatsApp Cloud API (webhook)
+Meta WhatsApp Cloud API
         ↓
-ASP.NET Core API
+ASP.NET Core API (Webhook)
         ↓
-Message queue (async worker) ──→ MessageOrchestrator
+AI Orchestration Layer (Semantic Kernel)
         ↓
-Semantic Kernel agent (AutoInvokeKernelFunctions)
+Embeddings + Vector Search
         ↓
-GiftShopKernelPlugin (~46 tools) + session state
-        ↓
-Azure OpenAI (chat + RAG)     PostgreSQL + pgvector (catalog + orders)
-        ↓
-Outbound: text, images, videos, interactive buttons
+PostgreSQL + pgvector
 ```
 
-**Design principles**
+## 📚 Tech Stack
 
-- The **model chooses tools** from `[KernelFunction]` descriptions — not a separate intent router.
-- **Session state** (cart, checkout phase, last search results, focused product) lives in the DB; tools read/write it.
-- **RAG** personalizes search intros, captions, and replies — not template-only shopping responses.
-- **No secrets in git** — use `appsettings.local.json` (gitignored) locally and Render env vars in production.
+### Backend
+- ASP.NET Core 9 Web API
+- Clean Architecture (Api, Application, Domain, Infrastructure)
+- Entity Framework Core
+- PostgreSQL with pgvector
+- Semantic Kernel
+- OpenAI/GitHub Models
 
-## Tech stack
+### Frontend
+- Angular (Latest)
+- Angular Material
+- Reactive Forms
+- Standalone Components
 
-| Layer | Stack |
-|-------|--------|
-| Backend | ASP.NET Core 9, Clean Architecture, EF Core, Semantic Kernel |
-| AI | **Azure OpenAI only** (`gpt-5-mini` chat, `text-embedding-3-small` embeddings) |
-| Database | PostgreSQL + pgvector (Supabase in production) |
-| Media | Cloudinary (product images; normalized for WhatsApp delivery) |
-| Payments | Razorpay (online) + COD |
-| WhatsApp | Meta Cloud API |
-| Frontend | Angular 17, Angular Material |
-| Deploy | Docker on Render (`render.yaml`); admin UI runs locally |
+### Infrastructure
+- Supabase PostgreSQL
+- Cloudinary (Image Storage)
+- Razorpay (Payments)
+- Meta WhatsApp Cloud API
 
-## Project structure
+## 📂 Project Structure
 
-```text
-whatsapp-business-agent/
+```
+whatsapp-ai-commerce/
 ├── src/
-│   ├── backend/
-│   │   ├── WhatsAppAI.Api/           # Webhooks, controllers, Program.cs
-│   │   ├── WhatsAppAI.Application/   # Orchestrator, formatters, options
+│   ├── backend/              # ASP.NET Core API
+│   │   ├── WhatsAppAI.Api/
+│   │   ├── WhatsAppAI.Application/
 │   │   ├── WhatsAppAI.Domain/
-│   │   └── WhatsAppAI.Infrastructure/ # SK agent, plugin, RAG, search, WhatsApp client
-│   └── frontend/                     # Angular admin dashboard
-├── docs/                             # Setup, Azure, Render, WhatsApp, Copilot branch notes
-├── scripts/                          # Meta setup, tunnels, SQL helpers (not committed secrets)
-├── render.yaml                       # Render blueprint (secrets via dashboard)
-├── Dockerfile
+│   │   └── WhatsAppAI.Infrastructure/
+│   └── frontend/             # Angular Admin Dashboard
+│       ├── src/
+│       ├── public/
+│       └── angular.json
+├── docs/
+├── .github/
+│   └── copilot-instructions.md
 └── README.md
 ```
 
-## Quick start
+## 🚀 Getting Started
 
 ### Prerequisites
-
 - .NET 9 SDK
 - Node.js 18+
-- PostgreSQL 15+ with `vector` extension (or Supabase)
-- Azure OpenAI resource with chat + embedding deployments
-- Meta WhatsApp Business app (Cloud API)
+- PostgreSQL 15+
+- Git
 
-### Backend
-
-```powershell
+### Backend Setup
+```bash
 cd src/backend
 dotnet restore
 dotnet build
-
-# Database migrations
-dotnet ef database update --project WhatsAppAI.Infrastructure --startup-project WhatsAppAI.Api
+dotnet ef database update
 ```
 
-**Local secrets** — copy and fill (never commit):
-
-```powershell
-copy src\backend\WhatsAppAI.Api\appsettings.local.example.json src\backend\WhatsAppAI.Api\appsettings.local.json
-# Edit appsettings.local.json OR use user secrets — see docs/AZURE_OPENAI.md, docs/WHATSAPP_SETUP.md
-```
-
-```powershell
-dotnet run --project src/backend/WhatsAppAI.Api
-```
-
-Health: `GET /health`  
-Dev test (no WhatsApp): `POST /api/debug/message` with `{ "phoneNumber": "...", "message": "gift for my father" }`
-
-### Admin UI
-
-```powershell
+### Frontend Setup
+```bash
 cd src/frontend
 npm install
-npm run start          # local API proxy → http://localhost:5098/api
-npm run start:cloud    # Render API → set URL in environment.cloud-api.ts
+ng serve
 ```
 
-Open [http://localhost:4200](http://localhost:4200). Login uses `Admin:Email` / `Admin:Password` from API config (set strong values on Render).
+## 🔄 Development Workflow
 
-## WhatsApp customer flow
+### Phase 1: WhatsApp Integration
+- Webhook receive/send messages
+- Meta webhook verification
 
-1. Customer messages the business number.
-2. Webhook enqueues the message (`WhatsApp:ProcessMessagesAsync=true` on Render for fast Meta 200).
-3. Background worker runs the SK agent for that turn.
-4. Agent calls tools as needed, e.g.:
-   - `search_products` / `filter_by_occasion` — hybrid vector + keyword search
-   - `show_product_media` — real image/video messages (not LLM-only claims)
-   - `add_to_cart` → `start_checkout` → delivery → payment → order
-   - `get_order_status` — status, **tracking ID**, admin comments
-5. Orchestrator sends consolidated text, media, and context-aware quick-action buttons.
+### Phase 2: Product Management
+- CRUD operations
+- Image uploads to Cloudinary
+- Embedding generation
 
-**Checkout-aware UX (Copilot-safe)**
+### Phase 3: Search & Discovery
+- Vector embeddings with pgvector
+- Semantic search implementation
+- Hybrid search (vector + metadata filtering)
 
-- Dynamic buttons: hide empty-cart actions; show Checkout / Continue checkout when relevant.
-- Single button sender (orchestrator) — no duplicate with welcome overview.
-- `get_shop_overview` blocked mid-flow (active search / cart / checkout).
-- Product Q&A uses one resolved item; media requests route to `show_product_media`.
-- Search ranking boosts recipient/occasion fit; captions sanitize conflicting catalog tags.
+### Phase 4: AI Conversation Layer
+- Semantic Kernel orchestration
+- Intent extraction
+- Conversational responses
 
-## Configuration
+### Phase 5: Orders & Payments
+- Order creation workflow
+- Razorpay payment links
+- Payment webhooks
 
-| Setting | Local | Production |
-|---------|-------|--------------|
-| Secrets | `appsettings.local.json` (gitignored) | Render Environment |
-| AI | `AI:ApiKey`, `AI:AzureOpenAI:*` | `AI__ApiKey`, `AI__AzureOpenAI__*` |
-| WhatsApp | `WhatsApp:AccessToken`, `PhoneNumberId`, … | `WhatsApp__*` |
-| DB | `ConnectionStrings:DefaultConnection` | `ConnectionStrings__DefaultConnection` |
-| Admin / JWT | `Admin:*`, `Jwt:Secret` | `Admin__*`, `Jwt__Secret` |
+### Phase 6: Admin Dashboard
+- Product management
+- Order tracking
+- Analytics
 
-See [docs/AZURE_OPENAI.md](docs/AZURE_OPENAI.md), [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md), [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md).
+## 🔐 Security
+- JWT authentication for admin dashboard
+- Webhook signature validation
+- API key management (environment variables)
+- Rate limiting
+- Role-based authorization
 
-**Do not commit:** `appsettings.local.json`, `scripts/meta.env`, `scripts/razorpay.env`, or any file with live API keys.
+## 📱 Customer Journey
+1. Customer sends WhatsApp message
+2. Webhook receives and processes
+3. AI extracts intent and generates embedding
+4. Semantic search retrieves matching products
+5. Images sent via WhatsApp
+6. Customer confirms order
+7. Payment link generated
+8. Order confirmation sent
 
-## Deploy API to Render
+## 🌐 Multi-Tenant Architecture
+All entities support tenant_id for SaaS capability:
+- Products
+- Orders
+- Conversations
+- Payments
+- Users
 
-Admin UI stays on your machine; only the API is deployed.
+## 📊 Key Database Entities
 
-1. Connect repo in Render (or use `render.yaml` blueprint).
-2. Branch: `feature/copilot-agent` (see `render.yaml`).
-3. Set all `sync: false` secrets in the Render dashboard.
-4. Webhook callback: `https://<your-service>.onrender.com/api/webhooks/whatsapp`
-5. Keep `WhatsApp__ProcessMessagesAsync=true` for reliable Meta webhooks.
+### Products Table
+```sql
+CREATE TABLE products (
+    id UUID PRIMARY KEY,
+    tenant_id UUID,
+    name TEXT NOT NULL,
+    description TEXT,
+    category TEXT,
+    tags TEXT[],
+    price NUMERIC,
+    stock_quantity INT,
+    image_url TEXT,
+    embedding VECTOR(1536),
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP,
+    updated_at TIMESTAMP
+);
+```
 
-Details: [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md)
+## 🎓 AI Principles
 
-## Admin features
+### AI Should Handle
+- Understanding customer intent
+- Extracting search criteria
+- Formatting conversational responses
+- Multilingual support
 
-- Products (CRUD, images, embeddings, bulk import)
-- Categories
-- Orders (status updates, tracking ID, customer notification comments)
-- Conversations transcript
-- Agent activity log
-- Shop settings (delivery pincodes, contact, WhatsApp templates)
+### AI Should NOT Handle
+- Direct database modifications
+- Order creation
+- Pricing calculations
+- Inventory updates
 
-## Key backend components
+## 📝 Logging & Monitoring
+Log all:
+- Webhook payloads (incoming/outgoing)
+- AI requests and responses
+- Embedding generation
+- Vector search timings
+- Payment events
 
-| Component | Purpose |
-|-----------|---------|
-| `MessageOrchestrator` | Persist messages, run agent, send WhatsApp outbound |
-| `WhatsAppKernelAgentService` | SK agent + system prompt |
-| `GiftShopKernelPlugin` | All shopping tools |
-| `ProductRagService` | RAG intros, captions, conversational replies |
-| `ProductSearchService` | pgvector hybrid search + occasion/recipient re-ranking |
-| `WhatsAppMessageBackgroundService` | Queue worker with stale reclaim + timeouts |
-| `OrderNotificationService` | WhatsApp notifications on status / tracking changes |
+## 🚀 Future Enhancements (V2+)
+- Customer memory and personalization
+- Recommendation engine
+- Repeat orders
+- Multilingual support
+- Voice note ordering
+- Marketing campaigns
+- Autonomous agents
 
-## Documentation
+## 📖 Documentation
+See [docs/](docs/) for detailed guides on:
+- Setup instructions
+- API documentation
+- Database schema
+- Deployment guide
 
-| Doc | Topic |
-|-----|--------|
-| [docs/SETUP.md](docs/SETUP.md) | Full local setup |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layering and data flow |
-| [docs/AZURE_OPENAI.md](docs/AZURE_OPENAI.md) | Azure OpenAI + Render env |
-| [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md) | Meta webhook and tokens |
-| [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) | Render deploy |
-| [docs/COPILOT_AGENT_BRANCH.md](docs/COPILOT_AGENT_BRANCH.md) | Copilot branch notes |
-| [docs/META_MINIMAL_UI.md](docs/META_MINIMAL_UI.md) | Minimal Meta UI setup |
+## 🤝 Contributing
+1. Clone the repository
+2. Create a feature branch
+3. Make changes
+4. Commit with clear messages
+5. Push and create pull request
 
-## Security
-
-- JWT for admin API
-- Meta webhook signature validation (`WhatsApp:AppSecret`)
-- Secrets in environment / user secrets only
-- CORS limited to localhost admin origins (configure `Cors:AllowedOrigins` for production UI if hosted)
-
-Rotate any credential that was shared outside Render env vars (tokens, DB passwords, Azure keys).
-
-## Repository
-
-**Public:** https://github.com/puttagopi181/Whatapp-Business-Agent-Public
-
-Private development may use a separate origin; see [docs/PUSH_TO_PUBLIC_REPO.md](docs/PUSH_TO_PUBLIC_REPO.md).
-
-## License
-
+## 📄 License
 MIT
+
+## 🔗 Repository
+**Public (`main`):** https://github.com/puttagopi181/Whatapp-Business-Agent-Public  
+**Public (`sample`, from `master`):** same repo, `sample` branch

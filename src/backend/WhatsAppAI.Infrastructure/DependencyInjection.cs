@@ -51,12 +51,12 @@ public static class DependencyInjection
         services.AddHostedService<WhatsAppMessageBackgroundService>();
 
         services.AddHttpClient();
-        services.AddHttpClient(nameof(AzureOpenAIClient))
-            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(120));
-        services.AddHttpClient(nameof(WhatsAppKernelAgentService))
-            .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(180));
-        services.AddSingleton<AzureOpenAIClient>();
-        services.AddSingleton<IInferenceClient>(sp => sp.GetRequiredService<AzureOpenAIClient>());
+        if (aiOptions.IsGitHubModels)
+        {
+            services.AddHttpClient(nameof(GitHubModelsClient))
+                .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(120));
+            services.AddSingleton<GitHubModelsClient>();
+        }
 
         services.AddHttpClient(nameof(MetaWhatsAppClient));
         services.AddSingleton<MetaWhatsAppClient>();

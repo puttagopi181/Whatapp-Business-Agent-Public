@@ -57,67 +57,6 @@ public static class OrderSummaryFormatter
         return string.Join("\n", lines);
     }
 
-  public static string FormatWhatsAppOrderStatus(OrderDto order)
-    {
-        var shortId = order.Id.ToString()[..8].ToUpper();
-        var items = string.Join(", ", order.Items.Select(i => $"{i.ProductName} x{i.Quantity}"));
-        var lines = new List<string>
-        {
-            $"Order #{shortId}",
-            $"Status: {order.Status}",
-            $"Total: ₹{order.TotalAmount:0}",
-            $"Placed: {order.CreatedAt:dd MMM yyyy}",
-            $"Items: {items}"
-        };
-
-        var trackingId = ResolveTrackingId(order);
-        if (!string.IsNullOrWhiteSpace(trackingId))
-        {
-            lines.Add($"Tracking ID: {trackingId.Trim()}");
-            lines.Add("Use this ID with your courier to track the package.");
-        }
-        else if (string.Equals(order.Status, "Shipped", StringComparison.OrdinalIgnoreCase))
-        {
-            lines.Add("Tracking details will be shared as soon as they're available.");
-        }
-
-        var latestComment = ResolveLatestStatusComment(order);
-        if (!string.IsNullOrWhiteSpace(latestComment))
-        {
-            lines.Add($"Update: {latestComment.Trim()}");
-        }
-
-        if (!string.IsNullOrWhiteSpace(order.ExpectedDeliveryDate))
-        {
-            var expected = $"Expected delivery: {order.ExpectedDeliveryDate}";
-            if (!string.IsNullOrWhiteSpace(order.DeliverySlot))
-            {
-                expected += $" ({order.DeliverySlot})";
-            }
-
-            lines.Add(expected);
-        }
-
-        return string.Join("\n", lines);
-    }
-
-    private static string? ResolveTrackingId(OrderDto order)
-    {
-        if (!string.IsNullOrWhiteSpace(order.TrackingId))
-        {
-            return order.TrackingId;
-        }
-
-        return order.StatusUpdates
-            .FirstOrDefault(u => !string.IsNullOrWhiteSpace(u.TrackingId))
-            ?.TrackingId;
-    }
-
-    private static string? ResolveLatestStatusComment(OrderDto order) =>
-        order.StatusUpdates
-            .FirstOrDefault(u => !string.IsNullOrWhiteSpace(u.Comment))
-            ?.Comment;
-
     public static string FormatWhatsAppPaymentPending(OrderDto order)
     {
         var shortId = order.Id.ToString()[..8].ToUpper();

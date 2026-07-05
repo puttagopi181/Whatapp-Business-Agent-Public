@@ -94,7 +94,6 @@ public interface IProductRagService
         int productCount,
         bool hasItemsInCart,
         string conversationContext,
-        IReadOnlyList<string>? productNames = null,
         CancellationToken cancellationToken = default);
 
     Task<string> GenerateSessionResetReplyAsync(

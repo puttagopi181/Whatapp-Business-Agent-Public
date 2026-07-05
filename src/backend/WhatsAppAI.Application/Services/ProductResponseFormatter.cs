@@ -47,13 +47,12 @@ public static class ProductResponseFormatter
         string recipientLabel,
         string latestMessage)
     {
-        var tagHint = CustomerPreferenceHelper.FilterCatalogTags(product.Tags, latestMessage);
-        var tagText = tagHint.Count > 0
-            ? string.Join(", ", tagHint.Take(3))
+        var tagHint = product.Tags.Count > 0
+            ? string.Join(", ", product.Tags.Take(3))
             : product.Category;
-        var blurb = string.IsNullOrWhiteSpace(tagText)
+        var blurb = string.IsNullOrWhiteSpace(tagHint)
             ? $"A thoughtful gift for {recipientLabel}."
-            : $"A thoughtful {tagText} gift for {recipientLabel}.";
+            : $"A thoughtful {tagHint} gift for {recipientLabel}.";
 
         return FormatProductCaption(product, index, blurb);
     }

@@ -226,62 +226,6 @@ public static class CustomerPreferenceHelper
         return Regex.Replace(body, @"\s{2,}", " ").Trim(' ', ',', '.', '-');
     }
 
-    /// <summary>
-    /// Drops catalog tags that conflict with the customer's stated recipient or occasion.
-    /// </summary>
-    public static IReadOnlyList<string> FilterCatalogTags(IReadOnlyList<string> tags, string latestMessage)
-    {
-        if (tags.Count == 0 || string.IsNullOrWhiteSpace(latestMessage))
-        {
-            return tags;
-        }
-
-        var latest = latestMessage.ToLowerInvariant();
-        var recipient = DetectRecipient(latestMessage);
-        var filtered = new List<string>();
-
-        foreach (var tag in tags)
-        {
-            var parts = tag.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 0)
-            {
-                parts = [tag];
-            }
-
-            foreach (var part in parts)
-            {
-                var t = part.ToLowerInvariant();
-
-                if (recipient == GiftRecipient.Father
-                    && (t.Contains("mother") || t.Contains("mom") || t.Contains("mum") || t.Contains("wife") || t.Contains("birthday")))
-                {
-                    continue;
-                }
-
-                if (recipient == GiftRecipient.Mother
-                    && (t.Contains("father") || t.Contains("dad") || t.Contains("husband")))
-                {
-                    continue;
-                }
-
-                if (!latest.Contains("birthday") && !latest.Contains("bday")
-                    && (t.Contains("birthday") || t.Contains("bday")))
-                {
-                    continue;
-                }
-
-                if (!latest.Contains("anniversary") && t.Contains("anniversary"))
-                {
-                    continue;
-                }
-
-                filtered.Add(part.Trim());
-            }
-        }
-
-        return filtered.Count > 0 ? filtered : tags.Take(2).ToList();
-    }
-
     private static string MyToYour(string phrase) =>
         Regex.Replace(phrase.Trim(), @"^my\s+", "your ", RegexOptions.IgnoreCase);
 

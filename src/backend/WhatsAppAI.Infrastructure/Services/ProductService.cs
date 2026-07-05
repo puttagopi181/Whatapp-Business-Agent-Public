@@ -16,7 +16,7 @@ public class ProductService : IProductService
     private readonly ApplicationDbContext _context;
     private readonly IEmbeddingService _embeddingService;
     private readonly AIOptions _aiOptions;
-    private readonly IInferenceClient? _inferenceClient;
+    private readonly GitHubModelsClient? _gitHubModelsClient;
     private readonly IConfiguration _configuration;
     private readonly ILogger<ProductService> _logger;
 
@@ -26,12 +26,12 @@ public class ProductService : IProductService
         AIOptions aiOptions,
         IConfiguration configuration,
         ILogger<ProductService> logger,
-        IInferenceClient? inferenceClient = null)
+        GitHubModelsClient? gitHubModelsClient = null)
     {
         _context = context;
         _embeddingService = embeddingService;
         _aiOptions = aiOptions;
-        _inferenceClient = inferenceClient;
+        _gitHubModelsClient = gitHubModelsClient;
         _configuration = configuration;
         _logger = logger;
     }
@@ -178,7 +178,7 @@ public class ProductService : IProductService
         GenerateAiSummaryRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        if (!_aiOptions.IsConfigured || _inferenceClient is null)
+        if (!_aiOptions.IsConfigured || _gitHubModelsClient is null)
         {
             return BuildFallbackSummary(request);
         }
@@ -202,7 +202,7 @@ public class ProductService : IProductService
 
         try
         {
-            var summary = await _inferenceClient.ChatCompleteAsync(systemPrompt, userMessage, cancellationToken);
+            var summary = await _gitHubModelsClient.ChatCompleteAsync(systemPrompt, userMessage, cancellationToken);
             return summary.Trim().Trim('"');
         }
         catch (Exception ex)
