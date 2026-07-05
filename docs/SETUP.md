@@ -84,9 +84,6 @@ psql -d whatsapp_ai_commerce_dev -c "CREATE EXTENSION IF NOT EXISTS vector"
 ```
 
 **Connection String** in `appsettings.Development.json`:
-```
-Host=localhost;Port=5432;Database=whatsapp_ai_commerce_dev;Username=postgres;Password=postgres
-```
 
 ### 3. WhatsApp Integration
 
